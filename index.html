@@ -16,8 +16,42 @@
 #again{background:#392432;border:2px solid #ffdea0}
 #tip{top:25%;font-size:3.6cqw;padding:2%}
 h1{font-size:5.4cqw}
+#task{position:absolute;top:26%;left:9%;width:82%;line-height:1.5;padding:1cqw 0;text-align:center;pointer-events:none;color:#fff0c2;background:#263f40;font:bold 3.8cqw/1.5 sans-serif;border-bottom:2px solid #162734}
+#task:before{content:'◇ ';color:#98efcb}
+#task.won{background:#ffdb80;color:#392432}
+#task.won:before{content:'◆ ';color:#943921}
+#panel .ticket,#panel .record{position:absolute;background:#fff1cc;border:3px solid #392432;left:9%;width:82%;padding:2cqw;top:6%;font-size:4cqw;font-weight:bold}
+#panel .ticket b{font-size:6.6cqw}
+#panel small,#panel .ticket strong,#panel article strong{display:block}
+#panel small{font:500 3.6cqw/1.55 sans-serif}
+#panel .ticket strong{margin-top:1.2cqw;font:bold 4cqw/1.5 sans-serif;color:#914524}
+#panel .record{top:72%;background:#392432;color:#fff1cc;padding:1.1cqw;left:12%;width:76%}
+#panel .prev,#panel .next{top:42%;left:1%;width:12%;height:7%;font:bold 8cqw/1 sans-serif}
+#panel .next{left:87%}
+#panel .swap,#panel.hasGuest .primary{left:6%;bottom:9%;width:41%;font-size:4.4cqw}
+#panel.hasGuest .primary{left:51%;width:43%;background:#ffd06b}
+#panel article{top:7%;padding:3% 6%}
+#panel article p{margin:1.1cqw 0}
+#panel article i{font-style:normal;margin-right:3cqw;color:#907664}
+#panel article .ink{color:#187269}
+#panel article span{margin-left:auto}
+#panel footer{margin-top:2cqw;border-top:2px solid #c99462;padding-top:2cqw;font-size:4cqw;font-weight:bold;color:#784333}
+#task:before{content:attr(data-owner) '　';color:#98efcb}
+#task.request{border-bottom-color:#ffce63}
+#task.request:before{color:#ffda87}
+#task.won:before{content:'◆ ';color:#943921}
+#task.missed:before{content:'◇ '}
+#panel.case article{top:11%;padding:5%}
+.rack{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;margin:4cqw 0}
+#panel .rack button{position:static;width:100%;height:auto;padding:3cqw 0 4cqw;display:grid;justify-items:center}
+#panel .rack button:disabled{color:#72584b;background:#e4d2ad;box-shadow:none}
+#panel .rack button span{margin:0;font-size:4.5cqw;color:#392432}
+#panel svg{width:15cqw;height:15cqw;vertical-align:middle}
+#panel footer svg{width:8cqw;height:8cqw;margin-right:2cqw}
+#panel .swap svg{width:7cqw;height:7cqw}
+#task.missed:before{color:#ffc487}
 </style>
-<main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><div id=tools hidden><button>갈고리</button><button>줄</button><button>소독약</button></div><section id=panel></section></main><script>
+<main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><div id=tools hidden><button>갈고리</button><button>줄</button><button>소독약</button></div><div id=task hidden></div><section id=panel></section></main><script>
 let $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),K='#392432',W='#fff1c5',B='#b85732',D='#803833',P='#e89762',G='#ffc452',R=Math.random;
 function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function line(x,y,X,Y,col,w=1){let n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,w,w,col)}
@@ -46,6 +80,7 @@ key(141,17);icon(137,12,['..kkkkk..','.kk...kk.','.kk...kk.','.....kk..','....kk
 key(15,291);icon(9,286,['...k.kkkk...','..kkkkkkkkk.','.kkk.....kk.','kkkk.......k','.kkk.......k','..kk.......k','...........k','..k.......kk','..kk.....kk.','...kkkkkkk..'],{k:K})
 }
 function pony(m,t){
+let {coat:B,shade:D,mane:W}=current()
 g.save();g.translate(3,m==0?Math.round(Math.sin(t/520)):0)
 poly(B,[7,72,12,50,14,34,17,24,32,24,38,32,39,40,46,45,46,54,42,58,32,59,25,56,21,72])
 poly(D,[23,55,30,59,22,60,20,71,13,71],null)
@@ -53,6 +88,8 @@ poly(W,[18,24,10,32,9,39,5,47,6,49,3,61,7,59,5,71,12,66,15,55,17,58,18,39,23,28]
 line(10,49,8,58,P);line(16,35,13,46,P)
 for(let x of [18,31]){let d=x==18?-1:1;poly(B,m?[x,24,x+d*10,27,x+d*9,31,x,29]:[x-2,26,x-2,18,x,15,x+2,16,x+3,24])}
 poly(W,[17,27,23,21,32,21,38,25,35,25,40,30,34,29,35,34,29,31,29,35,23,30,21,33])
+if(guest===2){box(33,35,3,6,W);box(32,37,5,2,W)}
+if(guest===1)box(31,38,3,3,'#bea995')
 oval(39,51,9,8,K);oval(39,51,8,7,'#f2b17e');box(37,49,1,3,K);box(43,49,1,3,K)
 if(!m && t%4100<3800){line(24,41,26,39,K,2);line(26,39,28,41,K,2);line(38,54,40,55,K);line(40,55,42,54,K)}
 else{box(27,40,2,m?3:1,K);if(m)line(24,m==1?39:35,30,m==1?36:39,K,2);if(m==2)box(50,52,3,2,W)}
@@ -62,7 +99,7 @@ let depth=new Uint8Array(156*312),total=0,clean=0,pink=0,carrots=3,angry=0,lock=
 scenery()
 const bg=g.getImageData(0,0,156,312)
 function hoof(){
-poly(B,[56,78,99,78,102,130,53,130]);poly(W,[54,91,100,91,105,113,112,123,102,120,101,127,90,120,80,130,70,121,57,127,58,120,44,124,50,114])
+poly(current().coat,[56,78,99,78,102,130,53,130]);poly(current().mane,[54,91,100,91,105,113,112,123,102,120,101,127,90,120,80,130,70,121,57,127,58,120,44,124,50,114])
 for(let y=109;y<250;y++)for(let x=20;x<137;x++){
 let u=x-78,v=(y-177)/65,a=Math.abs(u),r=Math.hypot(u/(52-v*4),v),notch=y<142?Math.max(0,1-a/22)*.16:0;r+=notch
 if(r>1)continue
@@ -73,7 +110,6 @@ else{depth[y*156+x]=1;total++;value=R()<.045?'#a06949':R()<.08?'#e6b57f':((x+2*y
 box(x,y,1,1,value)}
 for(let [x,y] of [[47,167],[63,202],[88,215],[96,184],[43,190],[74,224],[105,163],[61,182]]){line(x,y,x+3,y-2,'#a56a49');box(x,y+1,3,1,'#f3c993')}
 }
-hoof()
 let base=g.getImageData(0,0,156,312)
 function blade(x,y){
 g.save();g.translate(Math.round(x),Math.round(y))
@@ -122,7 +158,7 @@ function rebound(t){return quiet.matches?0:Math.max(0,1-(t-impact)/155)}
 const issues=[[54,181,'돌 조각'],[116,165,'갈라진 벽'],[78,151,'어두운 V자 홈']]
 let path=Array.from({length:17},(_,i)=>[54+i*3,136+6.7*Math.min(i,16-i)])
 function edge(a,r=1){return [Math.round(78+46*r*Math.sin(a)),Math.round(177+57*r*Math.cos(a))]}
-const nails=[-1.94,-1.28,-.55,.55,1.28,1.94].map(a=>edge(a)),clips=Array.from({length:10},(_,i)=>edge(-2.14+i*.475,1.065)),zones=[[34,173],[48,218],[78,233],[108,218],[122,173]]
+let nails=[-1.94,-1.28,-.55,.55,1.28,1.94].map(a=>edge(a)),clips=Array.from({length:10},(_,i)=>edge(-2.14+i*.475,1.065)),zones=[[34,173],[48,218],[78,233],[108,218],[122,173]]
 function smooth(){for(let i=0;i<depth.length;i++)if(depth[i]){let a=i%156,b=Math.floor(i/156);base.data.set((b+Math.round((a-78)**2/65))%15<1?[255,227,138]:b>208?[243,167,55]:[255,196,82],4*i)}}
 function say(msg,ms=1100){notice=msg;until=clock()+ms}
 function miss(msg){errors++;say(msg);if(++angry>=3){lock=clock()+2000;angry=0;down=false}}
@@ -167,7 +203,131 @@ function sound(kind){
   tick(605,.16,.05);tick(335,.12,.07,.032)
  }else tick(255,.13,.09)
 }
+// Optional craft goals. A stamp is recorded once per stage, with no speed bonus.
+const rules={
+ brush:6,  // six broad strokes can cover the whole sole
+ pull:12,  // tolerate a small sideways slip while pulling down
+ rasp:5,   // one clean sweep per section
+ center:3, // middle half of the normal +/-6 forge window
+ fit:7     // half of the snap radius
+}
+let marks=[],moves=0,fine=0,order=[],pullDrift=0,goalLost=false
+const goals=['','솔질 '+rules.brush+'번 안에 끝내기','도구 세 번 모두 맞히기','편자 똑바로 당기기','분홍빛 없이 긁기','V자 한 획으로 긋기','한쪽 끝부터 순서대로','줄질 '+rules.rasp+'번 안에 끝내기','정중앙 두 번 맞히기','한 번에 딱 맞추기','좌우 번갈아 못 박기']
+function succeeds(){
+ switch(stage){
+ case 1:return moves<=rules.brush
+ case 2:return !errors
+ case 3:return !errors&&pullDrift<=rules.pull
+ case 4:return !pink
+ case 5:return moves===1&&!errors
+ case 6:return !errors&&order.every((n,i)=>n===(order[0]===0?i:clips.length-i-1))
+ case 7:return moves<=rules.rasp&&!errors
+ case 8:return fine>=2
+ case 9:return moves===1&&drag.gap<=rules.fit
+ case 10:return !errors&&order.every((n,i)=>!i||Math.sign(nails[n][0]-78)!==Math.sign(nails[order[i-1]][0]-78))
+ }
+}
+function task(){
+ let badge=$('#task')
+ badge.hidden=stage<1||stage>10||active>=0||!tip.hidden
+ if(badge.hidden)return
+ let extra=stage===8?' '+fine+'/2':[1,7].includes(stage)?' · '+moves+'회':''
+ let earned=marks[stage-1]
+ let streak=0;for(let i=stage-1;i>=0&&marks[i];i--)streak++
+ let s=done?(earned&&streak>1?streak+'단계 연속 · 도장 '+marks.filter(Boolean).length+'개':earned?'도장 획득  '+marks.filter(Boolean).length+' / 10':'도전 재시도는 왼쪽 ↺') :goals[stage]+extra
+ if(badge.textContent!==s){badge.textContent=s;badge.className=done?(earned?'won':'missed'):''}
+}
+function guideOrder(list,t){
+ if(done||errors||phase)return
+ let ids=[]
+ if(stage===6){
+  if(!order.length)ids=[0,list.length-1]
+  else if(succeeds())ids=[order[0]===0?order.length:list.length-order.length-1]
+ }else if(stage===10&&order.length&&succeeds()){
+  ids=list.map((p,i)=>i).filter(i=>!hit[i]&&(list[i][0]-78)*(list[order.at(-1)][0]-78)<0)
+ }
+ for(let i of ids){let [x,y]=list[i];line(x-4,y+10,x+4,y+10,mint,2)}
+}
+
+const herd=[
+ {name:'보리',tag:'흙길을 좋아해요',coat:'#b85732',shade:'#803833',mane:'#fff1c5',reward:'꿀빛',color:'#ffca53',missions:[1,2,4],beats:[1800,1800,1800],offset:0},
+ {name:'구름',tag:'가장자리가 많이 자랐어요',coat:'#e6e0d5',shade:'#a3a3ad',mane:'#69758d',reward:'비취',color:'#73e1bd',missions:[3,5,6],beats:[1800,1700,1800],offset:-12},
+ {name:'밤별',tag:'못이 여덟 개 · 박자가 바뀌어요',coat:'#574052',shade:'#352839',mane:'#e9af7f',reward:'노을',color:'#ff947b',missions:[8,9,10],beats:[1850,1500,1250],offset:15}
+]
+let guest=0,book=herd.map(()=>({stars:0,seals:0,won:false,visits:0})),metal=-1,stored=true
+try{
+ const data=JSON.parse(localStorage.getItem('minihoof.ranch.1'))
+ if(data&&data.book?.length===3&&data.book.every(r=>Number.isInteger(r.stars)&&Number.isInteger(r.visits)&&Number.isInteger(r.seals))){
+  book=data.book
+  if(herd[data.guest])guest=data.guest
+  if(book[data.metal]?.won)metal=data.metal
+ }
+}catch{stored=false}
+function saveRanch(){
+ try{localStorage.setItem('minihoof.ranch.1',JSON.stringify({book,guest,metal}))}catch{stored=false}
+}
+function current(){return herd[guest]}
+function shape(){
+ const count=guest===1?12:10
+ clips=Array.from({length:count},(_,i)=>edge(-2.14+i*4.28/(count-1),1.065))
+ nails=(guest===2?[-2,-1.46,-.88,-.34,.34,.88,1.46,2]:[-1.94,-1.28,-.55,.55,1.28,1.94]).map(a=>edge(a))
+ issues[0]=[guest===1?98:54,guest===2?198:181,'돌 조각']
+ issues[1]=[guest===1?40:116,165,'갈라진 벽']
+}
+function stampList(){return current().missions.map(i=>i+'단계').join(' · ')}
+function selection(){
+ const h=current(),r=book[guest]
+ return '<div class="ticket"><b>'+h.name+'</b><small>'+h.tag+'</small><strong>'+h.reward+' 편자  ·  '+stampList()+'</strong><small>세 단계의 도장을 한 판에 모아요</small></div>'+
+ '<button class="prev" aria-label="이전 말">‹</button><button class="next" aria-label="다음 말">›</button>'+
+ '<div class="record">'+(r.visits?'최고 '+r.stars+'점　도장 '+r.seals+'개':'첫 방문')+'　'+(r.won?h.reward+' 편자 획득':'')+'</div>'+
+ '<button class="swap" aria-label="편자 바꾸기">'+bootIcon(metal,true)+'　'+(metal<0?'은빛':herd[metal].reward)+'　›</button>'
+}
+function selectButtons(){
+ for(const [css,step] of [['.prev',2],['.next',1]])$(css).onclick=()=>{guest=(guest+step)%3;startStage(-1);start-=1350}
+ $('.swap').onclick=shelf
+}
+function summary(){
+ const h=current(),r=book[guest],stars=scores.reduce((a,b)=>a+b,0),seals=marks.filter(Boolean).length
+ const missing=h.missions.filter(i=>!marks[i-1])
+ const unlock=!r.won&&!missing.length
+ const best=r.visits&&stars>r.stars
+ r.visits++;r.stars=Math.max(stars,r.stars);r.seals=Math.max(seals,r.seals)
+ if(unlock){r.won=true;metal=guest}
+ saveRanch()
+ return '<article><b>'+h.name+' · '+r.visits+'번째 방문</b><strong>'+stars+' / 30</strong><small>'+(best?'새 기록':'최고 '+r.stars+'점')+'　도장 '+seals+' / 10</small>'+
+ scores.map((v,i)=>'<p><i class="'+(marks[i]?'ink':'')+'">'+(marks[i]?'◆':'◇')+'</i>'+names[i+1]+'<span>'+'★'.repeat(v)+'☆'.repeat(3-v)+'</span></p>').join('')+
+ '<footer>'+(unlock?bootIcon(guest,true):'')+(!stored?'이 브라우저에서 기록 저장 불가':unlock?h.reward+' 편자 획득 · 자동 장착':r.won?h.reward+' 편자 보유 중':'다음 도전　'+missing.join(' · ')+'단계')+'</footer></article>'
+}
+function missionUI(){
+ let h=current()
+ if(stage<1||stage>10)return
+ let pin=h.missions.includes(stage)
+ $('#task').classList.toggle('request',pin)
+ $('#task').dataset.owner=pin?h.name+'의 부탁':'도전'
+}
+function bootIcon(i,open){
+ const color=open?(i<0?steel:herd[i].color):'#ae9a85'
+ const rows=['..kk....kk..','.kcck..kcck.','.kcwk..kwck.','kcck....kcck','kwck....kcwk','kcck....kcck','kwck....kcwk','kccck..kccck','.kwcckkccwk.','.kkccwwcckk.','...kcccck...','....kkkk....']
+ return '<svg aria-hidden="true" viewBox="0 0 12 12" shape-rendering="crispEdges">'+rows.map((row,y)=>[...row].map((ch,x)=>ch==='.'?'':'<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+(ch==='k'?K:ch==='w'?W:color)+'"/>').join('')).join('')+'</svg>'
+}
+function shelf(){
+ panel.className='case'
+ panel.innerHTML='<article><b>편자 보관함　'+book.filter(r=>r.won).length+' / 3</b><div class="rack">'+[-1,0,1,2].map(i=>{
+  let open=i<0||book[i].won
+  return '<button data-metal="'+i+'" '+(open?'':'disabled')+'>'+bootIcon(i,open)+'<span>'+(i<0?'은빛':herd[i].reward)+'</span><small>'+(i===metal?'장착 중':open?'장착하기':herd[i].name+'의 부탁')+'</small></button>'
+ }).join('')+'</div><small>말마다 표시된 세 단계의 도장을<br>한 판에서 모두 모아 보세요</small></article><button class="primary">마구간으로</button>'
+ $('#panel .primary').onclick=()=>{startStage(-1);start-=1400}
+ for(let b of panel.querySelectorAll('[data-metal]'))b.onclick=()=>{metal=Number(b.dataset.metal);saveRanch();sound('clip');startStage(-1);start-=1400}
+}
+
 function startStage(n){
+shape()
+moves=fine=pullDrift=0;order=[]
+$('#task').hidden=true
+panel.className=n===-1?'hasGuest':''
+if(n===1){marks=[];saveRanch()}
+if(n>0&&n<=10)marks[n-1]=false
+
 if(path[0][0]>78)path.reverse()
 wear.fill(0);last=impact=heatTime=0;snapped=false;speed=0
 stage=n;start=cycle=clock();done=down=help=false;tip.hidden=tools.hidden=true;again.style.display='none';score=errors=phase=turn=heat=shift=sx=flash=until=lock=0;sy=n==9?38:0;guide=1;hit=[];particles=[];active=-1;knife=[91,207];seen.clear();drag=null
@@ -175,19 +335,24 @@ panel.innerHTML='';status('');$('#num').textContent=String(n).padStart(2,'0')+' 
 for(let e of document.querySelectorAll('main>button:not(#again),h1,#num,output'))e.hidden=n<1||n>10
 if(n==1){carrots=3;angry=0;scores=[]}
 if(n>0&&n<=10){
+if(n==9)sx=current().offset
 g.putImageData(bg,0,0);depth.fill(0);total=clean=pink=0;hoof();base=g.getImageData(0,0,156,312);if(n>=5)smooth()
 if(n==1){mud=[];for(let y=126;y<=227;y+=8)for(let x=35;x<125;x+=8)if(Math.hypot((x-78)/47,(y-177)/59)<.99)mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
 c.ariaLabel=names[n]+' · '+hints[n]
 }else{
-let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3>':n==-1?'<h2 style="font-size:7cqw">오늘의 첫 손님</h2>':n==11?'<article><strong>'+scores.reduce((a,b)=>a+b,0)+' / 30</strong>'+scores.map((v,i)=>'<p>'+names[i+1]+'<span>'+'★'.repeat(v)+'☆'.repeat(3-v)+'</span></p>').join('')+'</article>':''
-panel.innerHTML=title+'<button>'+(n==0?'시작하기':n==-1?'손질 시작':n==11?'들판으로':'다시 놀기')+'</button>'
-let b=$('#panel button');b.hidden=n==12;b.onclick=()=>{audio();startStage(n==0?-1:n==-1?1:n==11?12:0)}
+let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3>':n==-1?selection():n==11?summary():''
+panel.innerHTML=title+'<button class="primary">'+(n==0?'말 만나기':n==-1?'손질 시작':n==11?'들판으로':'마구간으로')+'</button>'
+let b=$('#panel .primary')
+if(n==-1)selectButtons()
+b.hidden=n==12
+b.onclick=()=>{audio();startStage(n==0?-1:n==-1?1:n==11?12:-1)}
 if(n==11){first=false;try{localStorage.miniFull='1'}catch{}}
 }}
 function finish(v=errors==0?3:errors<=2?2:1){
-score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=tools.hidden=true;lock=0;angry=0;status('');again.textContent=stage==10?'결과 보기':'다음 단계';again.style.display='block';flash=clock()+750}
-function ring(t){return 36-32*((t-cycle)%1800)/1800}
+marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=tools.hidden=true;lock=0;angry=0;status('');again.textContent=stage==10?'결과 보기':'다음 단계';again.style.display='block';flash=clock()+750}
+function ring(t){let period=current().beats[Math.min(2,turn)];return 36-32*((t-cycle)%period)/period}
 function shoe(dx=0,dy=0,tone=steel,ghost=false){
+if(stage>=9&&tone===steel&&metal>=0)tone=herd[metal].color
 for(let k of [6,5,3])for(let j=-46;j<=46;j++){
 if(ghost&&j%4)continue
 let [x,y]=edge(j*.05);oval(x+dx,y+dy,ghost?1:k,ghost?1:k,ghost?tone:k==6?K:k==5?tone==steel?'#647282':D:tone)}
@@ -205,7 +370,7 @@ for(let i=0;i<Math.floor(heat*12);i++)box(47+i*6,142+(i%3)*4-Math.floor(t/60)%20
 poly('#697284',[18,160,136,160,136,185,101,194,98,220,121,232,121,244,36,244,36,232,57,220,54,194,18,185]);box(19,161,117,4,steel)
 g.save();g.translate(0,81);g.scale(1,.5);shoe(0,0,'#ff6840');g.restore()
 hammer(100,148+(flash>t?17:0))
-for(let r of [16,ring(t)])for(let a=0;a<120;a++)box(78+Math.cos(a*.053)*r,171+Math.sin(a*.053)*r,2,2,Math.abs(ring(t)-16)<6?G:r==16?mint:W)
+for(let r of [16,ring(t)])for(let a=0;a<120;a++)box(78+Math.cos(a*.053)*r,171+Math.sin(a*.053)*r,2,2,Math.abs(ring(t)-16)<=rules.center?mint:Math.abs(ring(t)-16)<6?G:r==16?mint:W)
 for(let i=0;i<3;i++)oval(66+i*12,222,3,3,i<turn?G:K)
 }}
 function work(t){
@@ -225,7 +390,7 @@ if(!done){let lean=down?Math.round(drag.v*4):0;for(let i=-12;i<13;i+=2)line(x+i,
 break
 case 2:
 issues.forEach(([a,b],i)=>{if(hit[i])return
-if(i==0)poly(steel,[47,182,49,176,55,174,60,178,58,186,52,187])
+if(i==0)poly(steel,[a-7,b+1,a-5,b-5,a+1,b-7,a+6,b-3,a+4,b+5,a-2,b+6])
 if(i==1){line(a-3,b-10,a+2,b,K,2);line(a+2,b,a-4,b+2,K,2);line(a-4,b+2,a,b+10,K,2)}
 if(i==2){for(let j=0;j<8;j++)oval(a+j%3*4-4,b+Math.floor(j/3)*5,2,2,'#443330')}
 if(active==i){x=a;y=b}else if(help)target(a,b,mint)
@@ -253,7 +418,7 @@ case 8:forge(t);break
 case 9:
 if(!done)shoe(0,0,mint,true)
 else for(let a=-2;a<2;a+=.05){let [u,v]=edge(a);oval(u,v,7,7,'#572931')}
-shoe(sx,sy);if(snapped&&!done)for(let x of [44,112])sparkle(x,137,4)
+shoe(sx,sy);if(snapped&&!done&&drag.gap<=rules.fit)for(let x of [44,112])sparkle(x,137,4)
 if(done&&t<flash+700)for(let i=0;i<7;i++){let q=((t-flash+800)/20+i*11)%50;oval(78+(i%2?1:-1)*(38+5*Math.sin(q/7)),185-q,3,4,'#fff4d9')}
 break
 case 10:
@@ -265,14 +430,14 @@ if(!phase&&!done)hammer(x,y);break
 const sprite=document.createElement('canvas'),portrait=document.createElement('canvas')
 sprite.width=104;sprite.height=84;portrait.width=54;portrait.height=77
 function horse(x,y,scale,t,run,dirty,dir=1){
-const screen=g
+let {coat:B,shade:D,mane:W}=current();const screen=g
 g=sprite.getContext('2d');g.clearRect(0,0,104,84);g.save();g.translate(19,2);g.imageSmoothingEnabled=false
 let u=run?t/92:0
 poly(W,[8,35,0,33,-8,38,-15,run?42:67,-9,run?43:63,-7,run?47:66,0,42,8,40])
 for(let i=0;i<4;i++){
 let a=8+i%2*27+Math.floor(i/2)*4,k=run?Math.sin(u+i*2.4):0,b=Math.round(a+k*13),v=73-Math.round(Math.max(0,Math.cos(u+i*2.4))*12*(run?1:0))
 let mid=Math.round((a+b)*.5)+(i%2?2:-3)
-poly(i<2?D:B,[a-5,43,a+5,43,mid+3,59,b+2,v,b-3,v,mid-3,59]);box(b-4,v-2,8,4,K);if(dirty)box(b-4,v-5,7,4,'#795034')}
+poly(i<2?D:B,[a-5,43,a+5,43,mid+3,59,b+2,v,b-3,v,mid-3,59]);box(b-4,v-2,8,4,K);if(stage===12||metal>=0)box(b-4,v+1,8,1,metal<0?steel:herd[metal].color);if(dirty)box(b-4,v-5,7,4,'#795034')}
 poly(B,[2,46,3,37,9,31,26,31,33,32,43,13,56,20,46,43,39,50,25,51,13,47,7,53])
 const body=g
 g=portrait.getContext('2d');g.clearRect(0,0,54,77);pony(0,t)
@@ -294,12 +459,12 @@ if(d>=7100)$('#panel button').hidden=false;return}
 for(let x of [0,142]){box(x,0,14,244,K);box(x+1,0,12,241,'#975138');box(x+3,0,2,241,P)}
 box(0,0,156,12,K);box(0,1,156,9,B)
 for(let y=224;y<312;y+=15){box(0,y,156,15,'#834539');box(0,y,156,13,'#bd784e');box(0,y,156,1,P);for(let i=0;i<7;i++)box((y*i*5)%156,y+6,9,1,'#a85f41')}
-if(stage==11)return
-let x=stage==-1?Math.min(36,-95+d/10):36
-oval(x+31,229,47,6,'#854831');horse(x,120,1.45,t,stage==-1&&d<1370,stage==-1)
+if(stage==11||panel.classList.contains('case'))return
+let x=stage==-1?Math.min(42,-95+d/9):36
+oval(x+31,229,47,6,'#854831');horse(x,stage==-1?126:120,stage==-1?1.25:1.45,t,stage==-1&&d<1233,stage==-1)
 }
 function prompt(){
-return ['',mud.length<10?'남은 진흙도 쓸어 줘요':'솔로 진흙을 털어요',active<0?'문제 찾기  '+hit.filter(Boolean).length+' / 3':'',phase?'집게를 아래로 당겨요':'못 끝 여섯 곳을 톡톡',clean?'꿀빛에서 멈춰요':'거친 바닥을 문질러요','점을 따라 V자로 그어요','튀어나온 벽을 톡톡','빛나는 곳을 좌우로 쓸어요',phase?'원이 겹칠 때 톡  '+turn+'/3':heat>0?'빨개질 때까지 꾹':'편자를 꾹 눌러요',snapped?'손을 떼면 고정돼요':'점선에 맞춰 끌어요',phase?'못 끝을 위로 쓸어요':'못을 하나씩 톡톡'][stage]}
+return ['',mud.length<10?'남은 진흙도 쓸어 줘요':'솔로 진흙을 털어요',active<0?'문제 찾기  '+hit.filter(Boolean).length+' / 3':'',phase?'집게를 아래로 당겨요':'못 끝을 하나씩 톡톡',clean?'꿀빛에서 멈춰요':'거친 바닥을 문질러요','점을 따라 V자로 그어요','튀어나온 벽을 톡톡','빛나는 곳을 좌우로 쓸어요',phase?'초록빛에 톡  '+turn+'/3':heat>0?'빨개질 때까지 꾹':'편자를 꾹 눌러요',snapped?(drag?.gap<=rules.fit?'딱 맞아요 · 손을 떼요':'조금 더 가운데로'):'점선에 맞춰 끌어요',phase?'못 끝을 위로 쓸어요':'못을 하나씩 톡톡'][stage]}
 function scrapeHint(t,q){
  if(!clean)return [51+6*q,181+16*q]
  let i=depth.indexOf(1)
@@ -308,7 +473,9 @@ function scrapeHint(t,q){
 }
 function finger(t){
 let p=t%1600/1600,q=Math.sin(p*6.28),a=issues.find((_,i)=>!hit[i]),b=nails.find((_,i)=>!hit[i]),z=zones.find((_,i)=>!hit[i])
-let point=[null,mud[0]&&[mud[0][0]+10*q,mud[0][1]],a,phase?[78,219+p*33]:b,stage==4?scrapeHint(t,q):null,path[Math.min(16,turn+Math.floor(p*4))],clips.find((_,i)=>!hit[i]),z&&[z[0]+q*14,z[1]],phase?[78,171]:[78,219],[78+sx,231+sy-p*sy],b&&[b[0],b[1]-(phase?p*23:0)]][stage]
+let point=[null,mud[0]&&[mud[0][0]+10*q,mud[0][1]],a,phase?[78,219+p*33]:b,stage==4?scrapeHint(t,q):null,path[Math.min(16,turn+Math.floor(p*4))],clips.find((_,i)=>!hit[i]),z&&[z[0]+q*14,z[1]],phase?[78,171]:[78,219],[78+sx*(1-p),231+sy*(1-p)],b&&[b[0],b[1]-(phase?p*23:0)]][stage]
+if(stage===6&&order[0]===clips.length-1&&succeeds())point=clips[clips.length-order.length-1]
+if(stage===10&&!phase&&order.length&&succeeds())point=nails.find(([x],i)=>!hit[i]&&(x-78)*(nails[order.at(-1)][0]-78)<0)
 if(!point)return
 let [x,y]=point;x=Math.round(x);y=Math.round(y);icon(x,y,['..kk........','..kwk.......','..kwk.......','..kwkkk.....','..kwkwkkk...','..kwwwwkwkk.','kkkwwwwwwkwk','kwwwwwwwwwwk','.kwwwwwwwwwk','..kwwwwwwwk.','...kwwwwwwk.','....kkkkkk..'],{k:K,w:W})
 }
@@ -324,7 +491,12 @@ else{
 let paused=t<lock
 g.putImageData(stage==8||paused?bg:base,0,0)
 if(paused)g.putImageData(base,0,-48,18,127,120,126)
-else work(t)
+else {
+ work(t)
+ if(stage===6||stage===10)guideOrder(stage===6?clips:nails,t)
+}
+task()
+missionUI()
 pony(paused?2:angry?1:0,t)
 box(6,66,29,11,K);box(7,67,27,9,W);icon(9,67,['.......g.g','......ggg.','....kkg.gg','...koook..','..kooyok..','..kyoook..','.kooook...','.koook....','kook......','kk........'],{k:K,g:'#29705b',o:'#ff7c32',y:G})
 for(let i=0;i<3;i++)box(21+4*i,70,3,4,i<carrots?B:"#d8b99a")
@@ -347,7 +519,7 @@ let i=nearest(list,x,y,stage==6?13:14)
 if(i<0){
  if(list.some(([a,b],j)=>hit[j]&&dist(x,y,a,b)<15))return
  miss('표시된 곳을 눌러요');return}
-strike(...list[i])
+order.push(i);strike(...list[i])
 hit[i]=1;burst(x,y,stage==6?P:W);sound(stage==6?'clip':'hammer')
 if(hit.filter(Boolean).length==list.length){
 if(stage==6)finish()
@@ -369,7 +541,7 @@ if(active<0){let i=nearest(issues,x,y,16)
 if(i>=0){active=i;sound('pick');down=false;tools.hidden=false;tip.hidden=false;tip.textContent=issues[i][2]+' · 어떤 도구를 쓸까요?';until=0;status('')}}
 break
 case 3:if(!phase){if(tapDown){tap(nails,x,y);down=false}}
-else if(drag.y>=186&&Math.abs(drag.x-78)<55){shift=Math.max(0,Math.round(dy*.85));if(shift>=22){sound('clip');burst(x,y,B);finish()}}
+else if(drag.y>=186&&Math.abs(drag.x-78)<55){shift=Math.max(0,Math.round(dy*.85));pullDrift=Math.max(pullDrift,Math.abs(dx));if(shift>=22){sound('clip');burst(x,y,B);finish()}}
 else if(tapDown)miss('아래쪽 집게를 잡아요')
 break
 case 4:rub(x,y,t);break
@@ -394,7 +566,7 @@ if(wear[i]>=17){hit[i]=1;burst(...zones[i],W,5);if(hit.filter(Boolean).length==5
 case 8:
 if(!tapDown){if(!phase&&dist(x,y,78,171)>80){down=false;heatTime=t}break}
 if(!phase){if(dist(x,y,78,171)>77)down=false;else sound("brush")}
-else{down=false;if(dist(x,y,78,171)<41&&Math.abs(ring(t)-16)<6){turn++;sound('hammer');burst(78,170,G,16);flash=t+160;cycle=t;if(turn==3)finish()}
+else{down=false;if(dist(x,y,78,171)<41&&Math.abs(ring(t)-16)<6){if(Math.abs(ring(t)-16)<=rules.center){fine++;say('정중앙  '+fine+' / 2',550)}turn++;sound('hammer');burst(78,170,G,16);flash=t+160;cycle=t;if(turn==3)finish()}
 else miss(dist(x,y,78,171)>=41?'가운데 원을 눌러요':ring(t)>16?'조금 더 기다려요':'다음 원은 조금 일찍')}
 break
 case 9:
@@ -432,7 +604,7 @@ knife=[Math.round(x),Math.round(y)]}
 c.onpointerdown=e=>{
 if(!e.isPrimary||stage<1||stage>10||done||down||clock()<lock||active>=0)return
 let [x,y]=point(e);if(y<82||y>279)return
-audio();c.setPointerCapture(e.pointerId);hand=e.pointerId;stroke++;down=true;tip.hidden=true;drag={x,y,t:clock(),last:clock(),prevX:x,prevY:y,v:0,heat};speed=0;until=0;move(e)}
+audio();c.setPointerCapture(e.pointerId);hand=e.pointerId;stroke++;moves++;down=true;tip.hidden=true;drag={x,y,t:clock(),last:clock(),prevX:x,prevY:y,v:0,heat};speed=0;until=0;move(e)}
 c.onpointermove=move
 c.onpointerup=e=>{
 if(!down||e.pointerId!==hand)return
