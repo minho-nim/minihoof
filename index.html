@@ -701,7 +701,9 @@ function prepareCraft(n){
    job.kind==='rim'?[h-1]:[1+visit%(h-1),h+(visit+1)%(h-1)])
  }
  if(n===8||n===1)bends=[]
- if(n===9){gaps=bends.slice();fitStamp=false;fitScore=0}
+ if(n===9){gaps=bends.slice()
+  if(job.kind==='loose'){const lifted=job.right?2:0;if(!gaps.includes(lifted))gaps.unshift(lifted)}
+  fitStamp=false;fitScore=0}
 }
 function layerPixel(x,y){
  for(const [i,p] of patches.entries()){
@@ -850,6 +852,12 @@ function treat(x,y){
   if(Math.abs(y-b)<18)rubSound('rasp',x,clock())
   if(Math.abs(y-b)<=16)drag.from??=y
   if(drag.from==null||Math.abs(y-drag.from)<15||Math.min(y,drag.from)>b||Math.max(y,drag.from)<b)return
+ }else if(wash.length){
+  if(dist(x,y,...wash[0])<12)wash.shift()
+  else if(dist(x,y,...wash.at(-1))<12)wash.pop()
+  else return
+  burst(x,y,mint,4);rubSound('air',x,clock(),1.4)
+  if(wash.length)return
  }else if(dist(x,y,a,b)>13)return
  remedy=false;hit[guest]=1;down=false;burst(a,b,mint);sound(guest===1?'rasp':'drop',a)
  say(guest===1?'금이 매끈해졌어요':'홈이 깨끗해졌어요',750)
@@ -875,9 +883,10 @@ const rules={
 }
 let marks=[],moves=0,fine=0,order=[],pullDrift=0,goalLost=false
 const goals=['','솔질 '+rules.brush+'번 안에 끝내기','도구 세 번 모두 맞히기','화살표 따라 당기기','분홍빛 없이 긁기','V자 한 획으로 긋기','한쪽 끝부터 순서대로','줄질 '+rules.rasp+'번 안에 끝내기','정중앙 두 번 맞히기','한 번에 딱 맞추기','좌우 번갈아 못 박기']
+const brushLimit=()=>job.kind==='hard'?8:job.kind==='wet'?4:rules.brush
 function succeeds(){
  switch(stage){
- case 1:return moves<=rules.brush
+ case 1:return moves<=brushLimit()
  case 2:return !errors
  case 3:return !errors&&pullDrift<=rules.pull
  case 4:return !pink
@@ -897,7 +906,7 @@ function task(){
  let earned=marks[stage-1]
  let streak=0;for(let i=route.indexOf(stage);i>=0&&marks[route[i]-1];i--)streak++
  const feedback=['','손을 떼지 말고 길게 쓸어요','도구를 고르기 전 모양을 봐요','화살표 방향으로 당겨요','꿀빛이 보이면 멈춰요','한 획으로 점을 이어요','한쪽 끝부터 차례대로','긴 동작으로 이어 갈아요','원 한가운데를 노려요','점선 가운데에서 손을 떼요','좌우를 번갈아 박아요']
- let s=done?(earned&&streak>1?streak+'단계 연속 · 도장 '+marks.filter(Boolean).length+'개':earned?'도장 획득  '+marks.filter(Boolean).length+' / '+route.length:'↺ '+feedback[stage]) :(stage===7&&guest===2?'줄질 6번 안에 끝내기':goals[stage])+extra
+ let s=done?(earned&&streak>1?streak+'단계 연속 · 도장 '+marks.filter(Boolean).length+'개':earned?'도장 획득  '+marks.filter(Boolean).length+' / '+route.length:'↺ '+feedback[stage]) :(stage===1?'솔질 '+brushLimit()+'번 안에 끝내기':stage===7&&guest===2?'줄질 6번 안에 끝내기':goals[stage])+extra
  if(badge.textContent!==s){badge.textContent=s;badge.className=done?(earned?'won':'missed'):''}
 }
 function guideOrder(list,t){
@@ -1045,7 +1054,12 @@ const special={
  dieRadius:23 // larger than the stationary timing ring
 }
 let crust=[],extract=false,hookPull=0,rail=[],mate=-1,pairTime=0,pairIndex=-1
+let rivulets=[],wash=[],polishing=false,primed=false
+const rockDir=()=>job.kind==='stones'&&issues[0][0]>78?1:-1
 function resetSpecial(){
+ polishing=primed=false
+ wash=job.kind==='toe'?path.slice(3,14).filter((_,i)=>i%2===0):[]
+ rivulets=job.kind==='wet'?[[-32,163],[0,job.right?170:152],[32,166]].map(([u,y])=>({x:78+u,y,base:y,end:223-Math.abs(u)*.4})):[]
  extraRocks=job.kind==='stones'?[[65,201],[99,153]]:[]
  stub=job.kind==='nail'?(job.right?6:1):-1
  crust=(job.kind==='wet'?[]:job.kind==='hard'?[[66,149],[88,194]]:special.clods).map(([x,y])=>({x,y,dir:0,broken:false}))
@@ -1058,16 +1072,25 @@ function die(){
  return [x,81+Math.round(y/2)]
 }
 function customText(long=false){
+ if(stage===1&&job.kind==='wet')return long?'물방울이 맺힌 세 줄을 위에서 아래로 밀어내요':'물방울을 아래로 쭉'
+ if(stage===1&&job.kind==='hard')return crust.some(o=>!o.broken)?(long?'덩어리를 잠시 꾹 눌러 깨고 남은 흙을 쓸어요':'둥근 표시 안을 꾹 눌러요'):'남은 흙을 쓸어내요'
+ if(stage===2&&extract)return rockDir()>0?'돌을 오른쪽으로 쏙':'돌을 왼쪽으로 쏙'
+ if(stage===2&&remedy&&wash.length)return '민트색 점을 따라 소독해요'
+ if(stage===6&&job.kind==='side')return '긴 쪽만 잘라요 · 두 줄은 꾹'
+ if(stage===7&&job.kind==='side')return job.right?'오른쪽 선을 따라 쓱':'왼쪽 선을 따라 쓱'
+ if(stage===7&&job.kind==='rim')return polishing?'금빛 선을 쓸어 광내요':'흰 선을 따라 한 번 갈아요'
+ if(stage===9&&job.kind==='loose'&&phase)return '들뜬 쪽 주황 점을 톡'
+ if(stage===10&&stub>=0&&!phase&&!primed&&(mate<0||mate===stub))return '금빛 못은 두 번 톡톡'
  if(stage===10&&phase)return '못 끝을 하나씩 위로 쓱'
  if(stage===5&&!turn)return '초록 점부터 한 획으로'
  if(stage===8&&!phase&&!down)return '꾹 눌러 빨갛게 달궈요'
  if(long&&stage===8&&phase)return '원의 중심을 두드리면 편자가 고르게 펴져요'
+ if(stage===3&&!phase&&stub>=0&&!hit[stub])return long?'금빛 못을 위로 뽑고 남은 못은 톡톡 펴요':'금빛 못은 위로 쏙'
  if(!long&&stage===3&&!phase)return '못 끝을 하나씩 톡톡'
  if(long&&stage===3&&!phase)return '못을 톡톡 펴요. 고르게 두드리면 맑게 울려요'
  if(long&&stage===10&&!phase&&guest!==2)return '왼쪽과 오른쪽 못을 번갈아 톡톡 두드려요'
- if(stage===1&&job.kind==='wet')return '젖은 흙을 넓게 쓸어요'
- if(stage===2&&extract&&guest===1)return '돌을 왼쪽으로 당겨요'
- if(stage===3&&!phase&&stub>=0&&!hit[stub])return long?'금빛 못을 위로 뽑고 남은 못은 톡톡 펴요':'금빛 못은 위로 쏙'
+
+
  if(stage===1&&!guest&&!moves&&!long)return '진흙 덩어리부터 쓱쓱'
  if(stage===4&&hardSpot())return long?'짙은 곳은 길게 왕복해요. 꿀빛에서 멈춰요':'짙은 곳은 왕복으로 쓱쓱'
  if(stage===6&&thickWall.size)return long?'한쪽 끝부터 잘라요. 두 줄은 잠시 꾹 눌러요':'두 줄은 잠시 꾹'
@@ -1086,12 +1109,47 @@ function customText(long=false){
   if(long)return '갈라진 흙은 누른 채 좌우로 왕복해요'
   if(crust.some(o=>!o.broken))return '딱딱한 흙은 좌우로 쓱쓱'
  }
- if(guest===0&&stage===2&&extract)return long?'돌에서 왼쪽 화살표 끝까지 당겨요':'돌을 왼쪽으로 당겨요'
+
  if(guest===1&&stage===6)return long?'양 끝 중 하나를 잡고 테두리를 따라 끌어요':'끝부터 이어서 잘라요'
  if(guest===1&&stage===7)return long?'남은 흰 선을 따라 둥글게 쓸어요. 양방향 모두 돼요':'테두리를 따라 둥글게'
  if(guest===2&&stage===8&&phase)return long?'왼쪽, 오른쪽, 앞코 순서로 가운데를 쳐요':'원 가운데를 톡  '+turn+'/3'
  if(guest===2&&stage===10&&!phase)return long?'못 하나를 박고 반대쪽에서 빛나는 짝을 박아요':mate<0?'못 하나를 골라요':'빛나는 짝을 톡'
  return ''
+}
+function wetBrush(x,y,t,initial){
+ if(!drag.stream){
+  drag.stream=rivulets.find(o=>Math.abs(o.x-x)<=19&&Math.abs(o.y-y)<24)
+  if(!drag.stream)return
+  drag.brushed=true
+ }
+ const o=drag.stream
+ if(y<=o.y||Math.abs(o.x-x)>26||initial)return
+ o.y=Math.min(y,o.end)
+ rubSound('wood',x,t,1.25)
+ if(t-last>60){burst(o.x,o.y,'#84c9d1',3);last=t}
+ if(o.y>=o.end-2){
+  sound('drop',x);burst(o.x,o.y,'#84c9d1',12)
+  rivulets.splice(rivulets.indexOf(o),1);drag.stream=null
+  if(!rivulets.length)finish()
+ }
+}
+function showWet(){
+ for(const o of rivulets){
+  const {x,y,end}=o
+  for(let i=Math.floor(end);i>=y-2;i--){
+   const w=Math.round(11+2*Math.sin((i+x)*.19)+Math.cos(i*.41))
+   const cx=x+Math.round(Math.sin((i+x)*.11)*2)
+   box(cx-w-1,i,w*2+3,1,'#492d32')
+   box(cx-w,i,w*2+1,1,'#784338')
+   box(cx-w+1,i,Math.max(1,w*2-4),1,'#93573d')
+   if((i+x)%16<8)box(cx-w+3,i,2,1,'#d69264')
+   if((i*x)%29===0)box(cx+2,i,3,2,'#643733')
+  }
+  oval(x,y,13,7,'#432937');oval(x,y-1,12,6,'#986044')
+  oval(x-2,y-2,4,4,'#78cede');box(x-4,y-4,3,2,W)
+  line(x,y+7,x,y+18,mint,2)
+  for(const d of [-4,4])line(x+d,y+14,x,y+18,mint,2)
+ }
 }
 function showCrust(){
  for(const o of crust){
@@ -1100,6 +1158,11 @@ function showCrust(){
   oval(x,y,12,10,K);oval(x,y-1,11,9,'#754136');oval(x-1,y-3,9,6,'#aa6541')
   line(x-7,y-1,x-2,y-4,K);line(x-2,y-4,x+1,y+2,K);line(x+1,y+2,x+5,y-4,K)
   if(dir){line(x+1,y+2,x-3,y+7,K,2);line(x-2,y-4,x-3,y-8,K)}
+  if(job.kind==='hard'){
+   const held=down&&drag?.clod===o?bound((clock()-drag.since)/320):0
+   for(let i=0;i<32;i++)box(x+14*Math.cos(i*.196-1.57),y+13*Math.sin(i*.196-1.57),2,2,i<held*32?G:mint)
+   continue
+  }
   for(let s of [-1,1])if(!dir||s!==dir)chev(x+s*13,y,s,mint)
  }
 }
@@ -1118,13 +1181,14 @@ function loosen(x,y,t){
   o.len+=Math.abs(delta)
   rubSound('crust',x,t);if(o.len<6||o.dir===sign)continue
   if(!o.dir){o.dir=sign;burst(o.x,o.y,P,3);sound('pick')}
-  else{o.broken=true;burst(o.x,o.y,'#995535',14);sound('crumble',o.x)}
+  else{o.broken=true;mud=mud.filter(([a,b])=>dist(a,b,o.x,o.y)>22);burst(o.x,o.y,'#995535',14);sound('crumble',o.x)}
  }
 }
 function drawHook(){
- let [a,b]=issues[0],x=a-hookPull
- line(a-29,b,a-12,b,K,3);line(a-29,b,a-12,b,mint)
- chev(a-30,b,-1,mint)
+ let [a,b]=issues[0],x=a+rockDir()*hookPull
+ const d=rockDir()
+ line(a+d*29,b,a+d*12,b,K,3);line(a+d*29,b,a+d*12,b,mint)
+ chev(a+d*30,b,d,mint)
  poly(steel,[x-7,b+1,x-5,b-5,x+1,b-7,x+6,b-3,x+4,b+5,x-2,b+6])
  line(x-3,b-3,x,b-5,W,2)
  for(let w of [4,2]){
@@ -1135,17 +1199,17 @@ function drawHook(){
 }
 function pullRock(x,y,initial){
  const [a,b]=issues[0]
- if(initial)drag.hooked=dist(x,y,a-hookPull,b)<21
+ if(initial)drag.hooked=dist(x,y,a+rockDir()*hookPull,b)<21
  if(!drag.hooked)return
  if(Math.abs(x-drag.x)>1)rubSound("grit",x,clock(),.54)
- hookPull=Math.max(0,Math.min(special.hookTravel,Math.round(drag.x-x)))
+ hookPull=Math.max(0,Math.min(special.hookTravel,Math.round(rockDir()*(x-drag.x))))
  if(hookPull<special.hookTravel)return
  if(extraRocks.length){
-  burst(a-24,b,P,9);sound('stone',a-24);down=false;hookPull=0
-  issues[0]=[...extraRocks.shift(),'돌 조각'];say('남은 돌도 왼쪽으로 쏙',650);return
+  burst(a+rockDir()*24,b,P,9);sound('stone',a+rockDir()*24);down=false;hookPull=0
+  issues[0]=[...extraRocks.shift(),'돌 조각'];say(rockDir()>0?'다음 돌은 오른쪽으로':'다음 돌은 왼쪽으로',650);return
  }
  hit[0]=1;extract=false;down=false;active=-1;knife=[86,221]
- burst(a-24,b,P,10);sound('stone',a-24);say('돌이 쏙 빠졌어요',800)
+ burst(a+rockDir()*24,b,P,10);sound('stone',a+rockDir()*24);say('돌이 쏙 빠졌어요',800)
  if(hit.filter(Boolean).length===3)finish()
 }
 function nextClip(){
@@ -1155,7 +1219,7 @@ function nextClip(){
 }
 function slideClip(x,y,t,initial){
  let index=nearest(clips,x,y,12)
- if(index<0){if(initial&&clips.every(([a,b])=>dist(x,y,a,b)>(job.kind==='wet'?21:16)))miss('튀어나온 곳에서 시작해요');return}
+ if(index<0){if(initial&&clips.every(([a,b])=>dist(x,y,a,b)>16))miss('튀어나온 곳에서 시작해요');return}
  if(!initial&&Math.abs(index-drag.clip)!==1&&drag.clip!=null)return
  if(drag.clip!=null&&dist(x,y,...clips[index])>8)return
  if(splitWall(index))return
@@ -1168,7 +1232,7 @@ function slideClip(x,y,t,initial){
 function drawRail(x,y){
  let prev=null
  special.rim.forEach(([a,b],i)=>{
-  if(prev){line(...prev,a,b,K,3);line(...prev,a,b,rail[i]&&rail[i-1]?mint:W,2)}
+  if(prev){line(...prev,a,b,K,3);line(...prev,a,b,rail[i]&&rail[i-1]?mint:polishing?G:W,2)}
   prev=[a,b]
  })
  let n=rail.indexOf(false)
@@ -1190,19 +1254,29 @@ function fileRim(x,y,t,initial){
  let worked=false
  special.rim.forEach(([a,b],i)=>{
   if(dist(x,y,a,b)>10)return
-  if(rail[i]){rubSound('rasp',x,t,.42);return}
-  const theta=(i-9)*.19
+  if(rail[i]){rubSound(polishing?'silk':'rasp',x,t,.42);return}
+  const theta=(i+(job.kind==='side'&&job.right?10:0)-10)*.195
   if(Math.abs(dx*Math.cos(theta)-dy*Math.sin(theta))<Math.hypot(dx,dy)*.5)return
   rail[i]=true;worked=true;burst(a,b,W,3)
  })
  if(worked){
-  rubSound('rasp',x,t)
+  rubSound(polishing?'silk':'rasp',x,t,polishing?2:1)
   if(rail.filter(Boolean).length%5===0&&t-last>100){respond(null,x,y);last=t}
  }
- if(rail.every(Boolean))finish()
+ if(rail.every(Boolean)){
+  if(job.kind==='rim'&&!polishing){
+   polishing=true;rail=special.rim.map(([u,v])=>dist(x,y,u,v)<12);sound('polish',x,1);burst(x,y,G,9)
+   say('돌아오며 금빛 선을 쓱',750)
+  }else finish()
+ }
 }
 function drawPairs(t){
  if(phase||done)return
+ if(stub>=0&&!hit[stub]){
+  const [a,b]=nails[stub]
+  box(a-4,b-10,9,4,G)
+  if(!primed)box(a-4,b-15,9,3,G)
+ }
  if(mate>=0){
   let [x,y]=nails[mate]
   target(x,y,mint);target(x,y-1,mint)
@@ -1217,6 +1291,10 @@ function pairTap(x,y){
  let i=nearest(nails,x,y,14)
  if(i<0){if(nails.every(([a,b])=>dist(x,y,a,b)>15))miss('못 머리를 눌러요');return}
  if(mate>=0&&i!==mate){miss('반대쪽 초록 표시를 찾아요');return}
+ if(i===stub&&!primed){
+  primed=true;strike(...nails[i]);respond('clip',...nails[i]);say('한 번 더 톡',550)
+  return
+ }
  order.push(i);hit[i]=1;strike(...nails[i]);burst(...nails[i],G,6)
  respond('hammer',...nails[i])
  if(mate<0){mate=nails.length-1-i;return}
@@ -1245,6 +1323,10 @@ function startStage(n){
  if(!training&&(n===1||n===-1))report=''
 
 shape()
+if(job.kind==='side'){
+ clips=job.right?clips.slice(-6):clips.slice(0,6)
+ special.rim=job.right?special.rim.slice(10):special.rim.slice(0,11)
+}
 if(n<=3&&job.kind==='loose')nails=job.right?nails.slice(0,-2):nails.slice(2)
 resetSpecial()
 prepareCraft(n)
@@ -1268,7 +1350,7 @@ if(training){
 }
 if(n==9)sx=current().offset
 g.putImageData(bg,0,0);depth.fill(0);total=clean=pink=0;hoof();base=g.getImageData(0,0,156,312);if(n>=5||!route.includes(4))smooth()
-if(n==1){mud=[];for(let y=121;y<=233;y+=8)for(let x=23;x<138;x+=8)if(radius(x,y)<.91&&(!guest||rough(x,y))&&(job.kind!=='wet'||y>158+12*Math.sin(x/16))&&(job.kind!=='side'||(job.right?x>78:x<78))&&(job.kind!=='rim'||y>170))mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
+if(n==1){mud=[];if(job.kind!=='wet')for(let y=121;y<=233;y+=8)for(let x=23;x<138;x+=8)if(radius(x,y)<.91&&(!guest||rough(x,y))&&(job.kind!=='side'||(job.right?x>78:x<78))&&(job.kind!=='rim'||y>170))mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
 c.ariaLabel=names[n]+' · '+(customText(true)||hints[n])
 }else{
 let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3><div class="countin"><b>사각사각, 톡톡</b><small>작은 발굽에 새 편자를 달아 주세요</small></div>':n==-1?selection():n==11?report:''
@@ -1355,10 +1437,11 @@ box(a-2,b-2,5,5,steel);if(stage==3){
 }})}
 switch(stage){
 case 1:
-for(let [a,b,r] of mud){oval(a,b,r,r,guest===2?'#4b3031':'#654035');oval(a,b-1,r-1,r-2,job.kind==='wet'?'#563933':['#835035','#aa7953','#805544'][guest]);box(a-3,b-3,3,1,'#b87a48')}
+for(let [a,b,r] of mud){oval(a,b,r,r,guest===2?'#4b3031':'#654035');oval(a,b-1,r-1,r-2,['#835035','#aa7953','#805544'][guest]);box(a-3,b-3,3,1,'#b87a48')}
+if(job.kind==='wet')showWet()
 if(guest===0)showCrust()
 if(!done&&mud.length<=6)for(const [a,b] of mud)target(a,b,mint)
-if(!done){let lean=down&&!quiet.matches?Math.round(drag.v*(2+speed*4)):0;for(let i=-12;i<13;i+=2)line(x+i,y-6,x+i-lean,y+3,G);box(x-14,y-12,29,9,K);box(x-13,y-11,27,7,B);box(x-11,y-10,22,2,P)}
+if(!done&&!(job.kind==='hard'&&down&&drag?.clod)){let lean=down&&!quiet.matches?Math.round(drag.v*(2+speed*4)):0;for(let i=-12;i<13;i+=2)line(x+i,y-6,x+i-lean,y+3,G);box(x-14,y-12,29,9,K);box(x-13,y-11,27,7,B);box(x-11,y-10,22,2,P)}
 break
 case 2:
 for(const [a,b] of extraRocks){oval(a,b,5,4,K);oval(a,b-1,4,3,steel);box(a-2,b-3,3,1,W)}
@@ -1372,6 +1455,12 @@ if(active==i){x=a;y=b}else if(help)target(a,b,mint)
 if(!done){
 if(extract){drawHook();break}
 if(remedy){
+ if(wash.length){
+  for(const [a,b] of wash)oval(a,b,3,3,mint)
+  target(...wash[0],W);target(...wash.at(-1),W)
+  if(down)oval(x,y,4,4,'#7eced5')
+  break
+ }
  const [u,v]=issues[guest];target(u,v,mint)
  if(guest===1){line(u,v-12,u,v+12,mint,2);if(!down){x=u+10;y=v}box(x-2,y-14,5,27,steel);box(x-2,y+13,5,8,B)}
  else{oval(u,v-6,3,4,mint);line(u,v-13,u,v-6,mint,2);sparkle(u+4,v+2,2)}
@@ -1467,11 +1556,16 @@ let p=((t-start)%1150)/1150,q=Math.sin(p*6.28),a=issues.find((_,i)=>!hit[i]),b=n
 let point=[null,mud[0]&&[mud[0][0]+10*q,mud[0][1]],a,phase?[78+p*33*feet[guest].pull,224+p*33]:b,stage==4?scrapeHint(t,q):null,path[Math.min(16,turn+Math.floor(p*4))],clips.find((_,i)=>!hit[i]),z&&[z[0]+q*14,z[1]],phase?[78,171]:[78,219],[edge(0)[0]+sx*(1-p),edge(0)[1]+sy*(1-p)],b&&[b[0],b[1]-(phase?p*23:0)]][stage]
 if(stage===6&&order[0]===clips.length-1&&succeeds())point=clips[clips.length-order.length-1]
 if(stage===10&&!phase&&order.length&&succeeds())point=nails.find(([x],i)=>!hit[i]&&(x-78)*(nails[order.at(-1)][0]-78)<0)
-if(!guest&&stage===1){let o=crust.find(o=>!o.broken);if(o)point=[o.x+13*q,o.y+5]}
+if(!guest&&stage===1){
+ const o=crust.find(o=>!o.broken)
+ if(o)point=[o.x+(job.kind==='hard'?0:13*q),o.y+5]
+ if(rivulets.length){const d=rivulets[0];point=[d.x,d.y+(d.end-d.y)*p+5]}
+}
 if(remedy)point=[issues[guest][0],issues[guest][1]+(guest===1?12*q:0)]
 if(stage===1&&guest===1&&mud.length)point=[mud[0][0],mud[0][1]+q*12]
 if(stage===7&&guest===2&&z)point=[z[0],z[1]+q*14]
-if(extract)point=[issues[0][0]-p*27,issues[0][1]]
+if(extract)point=[issues[0][0]+rockDir()*p*27,issues[0][1]]
+if(remedy&&wash.length)point=wash[0]
 if(guest===1&&(stage===6||stage===7)){
  const list=stage===6?clips:special.rim
  const dir=stage===6&&order[0]===clips.length-1?-1:1
@@ -1523,6 +1617,12 @@ particles=particles.filter(p=>{let age=(t-p.t)/1000;if(age>.52)return false;let 
 if(!paused)showPulse(t)
 if(done){if(!quiet.matches)for(let [x,y] of [[46,172],[108,184]])sparkle(x,y,2+Math.round(1.4*Math.sin(t*.005+x)))}
 else {
+if(stage===1&&down&&drag.clod&&!paused&&t-drag.since>=320){
+ const o=drag.clod;drag.clod=null;o.broken=true
+ mud=mud.filter(([a,b])=>dist(a,b,o.x,o.y)>28)
+ sound('crumble',o.x);burst(o.x,o.y,'#995535',18);rememberTouch()
+ if(!mud.length&&crust.every(c=>c.broken))finish()
+}
 if(stage===6&&down&&drag.split!=null){
  const i=drag.split,[a,b]=clips[i]
  if(dist(...knife,a,b)>13)down=false
@@ -1558,9 +1658,13 @@ if(done||t<lock)return
 let dx=x-drag.x,dy=y-drag.y
 switch(stage){
 case 1:{
-if(!guest)loosen(x,y,t)
-let before=mud.length;mud=mud.filter(([a,b])=>dist(x,y,a,b)>(job.kind==='wet'?21:16))
-if(before!=mud.length){burst(x,y,job.kind==='wet'?'#533c39':'#75432b',Math.min(5,before-mud.length+1));rubSound(job.kind==='wet'?'wood':'brush',x,t)}
+if(job.kind==='wet'){wetBrush(x,y,t,tapDown);break}
+if(job.kind==='hard'){
+ const o=crust.find(c=>!c.broken&&dist(x,y,c.x,c.y)<15)
+ if(o!==drag.clod){drag.clod=o;drag.since=t}
+}else if(!guest)loosen(x,y,t)
+let before=mud.length;mud=mud.filter(([a,b])=>dist(x,y,a,b)>16)
+if(before!=mud.length){burst(x,y,'#75432b',Math.min(5,before-mud.length+1));rubSound('brush',x,t)}
 if(before===mud.length&&radius(x,y)<1.05&&!tapDown&&speed>.05)rubSound('brush',x,t,.38)
 if(before!==mud.length||radius(x,y)<1.14)drag.brushed=true
 if(mud.length&&mud.length<=3) say('남은 흙을 쓸어 내요',500)
