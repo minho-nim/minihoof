@@ -405,6 +405,7 @@ function stopSong(){
  clearInterval(song.timer)
  if(song.bus){
   const now=ac.currentTime
+  song.bus.gain.cancelScheduledValues(now)
   song.bus.gain.setTargetAtTime(0,now,.04)
   const old=song.bus;setTimeout(()=>old.disconnect(),400)
  }
@@ -417,7 +418,7 @@ function startSong(){
  if(bus){bus.gain.value=.41;bus.connect(compressor)}
  const period=beatSeconds()
  song={horse:guest,period,bus,next:0,origin:(bus?ac.currentTime:playTime())+.45}
- song.phrases=new Map();song.lastTouch=-Infinity
+ song.phrases=[];song.lastTouch=-Infinity
  if(bus){schedule();song.timer=setInterval(schedule,40)}
 }
 // Original 16-bar pasture tune. Soft plucks over a low pulse with brushes on the offbeat.
@@ -438,7 +439,7 @@ function schedule(){
    const o=ac.createOscillator(),a=ac.createGain(),time=at+p*delay
    o.frequency.setValueAtTime(hz,time)
    if(bend!==1)o.frequency.exponentialRampToValueAtTime(hz*bend,time+.044)
-   a.gain.setValueAtTime(0,time);a.gain.linearRampToValueAtTime(volume,time+.005)
+   a.gain.setValueAtTime(0,time);a.gain.linearRampToValueAtTime(volume,time+.018)
    a.gain.exponentialRampToValueAtTime(.00001,time+len)
    o.connect(a);a.connect(s.bus);o.start(time);o.stop(time+len+.01)
   }
@@ -457,12 +458,11 @@ function schedule(){
   if(energy>0){
    const lead=tune[bar][k]
    if(lead&&stage>=4)pluck(lead,(stage>=8?.032:.018)*energy,p*1.9)
-   for(const [tool,slot] of s.phrases){
-    if(slot!==k||tool>stage)continue
+   // Let the last tool in each slot answer between bass notes.
+   const tool=s.phrases[k]
+   if(tool && tool<=stage && (!lead || stage<4 || k%2)){
     const note=ch[tool%4]+(tool%3===0?12:0)
-    const level=(tool===stage?.046:.024)*energy
-    if([3,6,8,10].includes(tool))tone(tool===6?910:370,level,.085,0,.68)
-    pluck(note,level,p*(tool%2?1.7:1.05),tool%2?.5:0)
+    pluck(note,(tool===stage?.034:.022)*energy,p*1.83,k%2?.24:.56)
    }
   }
  }
@@ -471,18 +471,23 @@ function rememberTouch(){
  if(!song||stage<1||stage>10)return
  const i=Math.max(0,Math.round(position()))
  song.lastTouch=i
- if(!song.phrases.has(stage))song.phrases.set(stage,i%4)
+ song.phrases[i%4]=stage
 }
-function resonance(){
- const p=position()
- return Math.max(0,1-Math.abs(p-Math.round(p))*4.5)
+// One smooth gain envelope per contact, including a short hold for sparse touch events.
+function makeRoom(kind){
+ if(!song?.bus)return
+ const now=ac.currentTime,g=song.bus.gain
+ const soft=['silk','rasp','steam','polish','pick','seat'].includes(kind)
+ g.cancelScheduledValues(now)
+ g.setTargetAtTime(soft?.18:.255,now,.016)
+ g.setTargetAtTime(.41,now+(kind==='steam'?.41:.15),.21)
 }
 // Each material is generated once, then read at a different speed and offset per contact.
 let outputBus,compressor,rubbing=null,lastRub=-Infinity
 const textures=new Map()
 const materials={
  brush:[.29,.03,34,.31],blade:[.58,.13,83,.20],crust:[.34,.042,56,.32],
- silk:[.41,.17,103,.105],rasp:[.67,.18,208,.19],fire:[.078,.003,12,.37],
+ silk:[.41,.17,103,.105],rasp:[.67,.18,208,.245],fire:[.078,.003,12,.37],
  grit:[.67,.08,90,.21],air:[.83,.27,19,.135],wood:[.19,.008,25,.27]
 }
 function setVolume(){
@@ -545,20 +550,22 @@ function rubSound(kind,x,t,force=1){
   rubbing={kind,src,gain,started:now,pan:spatial(gain,x),variance:.96+.08*R()}
   src.start(now,R())
  }
- rememberTouch()
+ rememberTouch();makeRoom(kind)
  const v=rubbing
  lastRub=t
  const pace=kind==='fire'?heat:speed
- const rate=(.67+.85*pace)*v.variance*(drag?.v<0 ? .93 : 1)
+ const turn=bound(1-(t-(drag?.turnAt??-Infinity))/85)
+ const rate=(.67+.85*pace)*v.variance*(drag?.dir<0?.93:1)*(1-.21*turn)
  v.src.playbackRate.setTargetAtTime(rate,now,.017)
  if(v.pan)v.pan.pan.setTargetAtTime((bound(x/156)-.5)*.85,now,.022)
  const gain=v.gain.gain
  gain.cancelScheduledValues(now)
- gain.setTargetAtTime(materials[kind][3]*(.62+.38*pace)*force,now,.006)
- gain.setTargetAtTime(0,now+.064,.022)
+ gain.setTargetAtTime(materials[kind][3]*(.62+.38*pace)*force*(1+.22*turn),now,.006)
+ gain.setTargetAtTime(0,now+(pace<.34?.102:.072),.026)
 }
 function sound(kind,x=78,accent=0){
  if(muted||!compressor||document.hidden)return
+ makeRoom(kind)
  const now=ac.currentTime,variation=(.978+R()*.044)*[.9,1.06,1][guest]
  const group=ac.createGain()
  spatial(group,x)
@@ -589,6 +596,11 @@ function sound(kind,x=78,accent=0){
  }else if(kind==='hammer'){
   const heavy=stage===8,finishHit=stage===10&&order.length===nails.length
   const base=(heavy?660:stage===3?490:780)*(x<66?.96:x>90?1.085:1)
+  if(song&&accent>.45){
+   const bar=Math.floor(Math.max(0,position())/4)%8
+   const note=chords[bar][x<66?1:x>90?3:2]+12+[0,2,-2][guest]
+   ping(440*2**((note-69)/12)/variation,.039*accent,.54,.022)
+  }
   noise('grit',.43,.059);ping(232,.25,.117,0,.53)
   ping(base,.104,.21+accent*.16)
   ping(base*2.43,.051,.16+.27*accent,.002)
@@ -601,8 +613,11 @@ function sound(kind,x=78,accent=0){
   noise('grit',.31,.052);noise('wood',.4,.11,.023)
   ping(f,.14,.055,0,.74);ping(f*.55,.155,.105,.029,.69)
   ping(f*2.77,.04+.03*accent,.089+.11*accent,.026)
+ }else if(kind==='seat'){
+  noise('wood',.54,.095);ping(188,.19,.135,0,.65)
+  ping(582,.07,.23,.012);ping(873,.047,.32,.019)
  }else if(kind==='steam'){
-  noise('air',.22,.86,.055,.89,.038);noise('grit',.13,.56,.095,1.1,.05)
+  noise('air',.275,.93,.078,.89,.041);noise('grit',.13,.56,.095,1.1,.05)
   for(let j=0;j<7;j++)noise('air',.095,.052,.064+j*.05+R()*.04)
  }else if(kind==='crumble'){
   for(let j=0;j<5;j++)noise('wood',.6-j*.07,.115,j*.027+.006*R(),.85+R()*.3)
@@ -621,11 +636,15 @@ function sound(kind,x=78,accent=0){
  else{noise('wood',.37,.09);ping(344,.085,.079,0,.68)}
 }
 const pulse={glow:0,x:0,y:0,at:-Infinity}
-function resetPulse(){pulse.glow=0;pulse.at=-Infinity}
+function resetPulse(){pulse.glow=0;pulse.at=-Infinity;pulse.interval=0}
 function respond(kind,x,y){
  rememberTouch()
  const t=clock(),elapsed=t-pulse.at
- pulse.glow=.2+.8*resonance()
+ // Listen to this player's phrasing, at any pace. Never delay an impact.
+ const linked=elapsed>60&&elapsed<1350
+ const match=linked&&pulse.interval?bound(1-Math.abs(Math.log(elapsed/pulse.interval))*1.65):0
+ pulse.glow=linked?.55+.45*match:.43
+ if(elapsed>=60)pulse.interval=linked?elapsed:0
  pulse.x=x;pulse.y=y;pulse.at=t
  if(kind)sound(kind,x,pulse.glow)
  else if(stage===7)sound('polish',x,pulse.glow)
@@ -641,17 +660,6 @@ function showPulse(t){
    sparkle(Math.round(x),Math.round(y),size)
   }
  }
- if(done||phase||![3,6,7,10].includes(stage))return
- const p=position(),left=(Math.round(p)-p)*song.period*1000
- if(left>175||left< -75)return
- let list=stage===6?clips:stage===7?(guest===1?special.rim:zones):nails
- let i=stage===6?nextClip():stage===7&&guest===1?rail.indexOf(false):list.findIndex((_,i)=>!hit[i])
- if(stage===10&&order.length){
-  i=mate>=0?mate:nails.findIndex(([a],j)=>!hit[j]&&(a-78)*(nails[order.at(-1)][0]-78)<0)
- }
- if(!list[i])return
- const [x,y]=list[i]
- sparkle(x+5,y-6,1+Math.round(2*(1-Math.abs(left)/175)))
 }
 let text=$('output'),tip=$('#tip'),first=true,down=false;
 function status(s){if(text.textContent!==s)text.textContent=s}
@@ -840,7 +848,7 @@ function miss(msg){resetPulse();errors++;say(msg);if(++angry>=3){lock=clock()+20
 function burst(x,y,col,n=7){
  if(quiet.matches)return
  let now=clock()
- for(let j=0;j<n&&particles.length<52;j++)particles.push({x,y,t:now,v:R()*95-47,col,lift:22+R()*36})
+ for(let j=0;j<n&&particles.length<52;j++)particles.push({x,y,t:now,v:R()*95-47-(down&&[1,4,7].includes(stage)?drag.v*speed*38:0),col,lift:22+R()*36})
 }
 // Optional craft goals. A stamp is recorded once per stage, with no speed bonus.
 const rules={
@@ -981,7 +989,7 @@ function customText(long=false){
  if(stage===8&&!phase&&!down)return '꾹 눌러 빨갛게 달궈요'
  if(long&&stage===8&&phase)return '원의 중심을 두드리면 편자가 고르게 펴져요'
  if(!long&&stage===3&&!phase)return '못 끝을 하나씩 톡톡'
- if(long&&stage===3&&!phase)return '못을 톡톡 펴요. 박자가 이어지면 맑게 울려요'
+ if(long&&stage===3&&!phase)return '못을 톡톡 펴요. 고르게 두드리면 맑게 울려요'
  if(long&&stage===10&&!phase&&guest!==2)return '왼쪽과 오른쪽 못을 번갈아 톡톡 두드려요'
  if(stage===1&&!moves&&!long)return '진흙 덩어리부터 쓱쓱'
  if(stage===4&&hardSpot())return long?'짙은 곳은 길게 왕복해요. 꿀빛에서 멈춰요':'짙은 곳은 왕복으로 쓱쓱'
@@ -1225,7 +1233,7 @@ if(t-impact<155&&impact&&!quiet.matches){
 }else if(!done)hammer(ax,ay-19)
 if(!done){oval(ax,ay,4,4,K);sparkle(ax,ay,3)}
 if(!done){
- const glow=quiet.matches?0:resonance()
+ const glow=quiet.matches?0:rebound(t)
  for(let j=0;j<90;j++){
   const a=j*Math.PI/45
   box(ax+Math.cos(a)*rules.center,ay+Math.sin(a)*rules.center,2,2,glow>.65?G:mint)
@@ -1301,7 +1309,7 @@ case 8:forge(t);break
 case 9:
 if(!done)shoe(0,0,mint,true)
 else for(let a=-2;a<2;a+=.05){let [u,v]=edge(a);oval(u,v,7,7,'#572931')}
-shoe(sx,sy)
+shoe(sx,sy+(snapped&&!phase?Math.round(2*kick*Math.sin(6.28*kick)):0))
 if(phase){
  for(const i of gaps){
   const [a,b]=highPoint(i)
@@ -1348,7 +1356,7 @@ function scrapeHint(t,q){
  return [i%156,Math.floor(i/156)+3*q]
 }
 function finger(t){
-let p=(position()+1)%1,q=Math.sin(p*6.28),a=issues.find((_,i)=>!hit[i]),b=nails.find((_,i)=>!hit[i]),z=zones.find((_,i)=>!hit[i])
+let p=((t-start)%1150)/1150,q=Math.sin(p*6.28),a=issues.find((_,i)=>!hit[i]),b=nails.find((_,i)=>!hit[i]),z=zones.find((_,i)=>!hit[i])
 let point=[null,mud[0]&&[mud[0][0]+10*q,mud[0][1]],a,phase?[78+p*33*feet[guest].pull,224+p*33]:b,stage==4?scrapeHint(t,q):null,path[Math.min(16,turn+Math.floor(p*4))],clips.find((_,i)=>!hit[i]),z&&[z[0]+q*14,z[1]],phase?[78,171]:[78,219],[edge(0)[0]+sx*(1-p),edge(0)[1]+sy*(1-p)],b&&[b[0],b[1]-(phase?p*23:0)]][stage]
 if(stage===6&&order[0]===clips.length-1&&succeeds())point=clips[clips.length-order.length-1]
 if(stage===10&&!phase&&order.length&&succeeds())point=nails.find(([x],i)=>!hit[i]&&(x-78)*(nails[order.at(-1)][0]-78)<0)
@@ -1402,7 +1410,7 @@ if(done)for(let i=0;i<3;i++){
 }
 key(141,291);icon(135,285,['.....k......','....kk..k...','...kkk...k..','kkkkkk.k..k.','kkkkkk..k.k.','kkkkkk..k.k.','kkkkkk.k..k.','...kkk...k..','....kk..k...','.....k......'],{k:K});if(muted)line(135,296,146,284,D,2)
 
-particles=particles.filter(p=>{let age=(t-p.t)/1000;if(age>.52)return false;let x=p.x+p.v*age,y=p.y-(p.lift||40)*age+145*age*age;box(x,y,2,2,p.col);box(x+2,y-1,1,2,W);return true})
+particles=particles.filter(p=>{let age=(t-p.t)/1000;if(age>.52)return false;let x=p.x+p.v*age,y=p.y-(p.lift||40)*age+145*age*age;box(x,y,2,2,p.col);if(p.col!=='#75432b'&&p.col!=='#a76537')box(x+2,y-1,1,2,W);return true})
 
 if(!paused)showPulse(t)
 if(done){if(!quiet.matches)for(let [x,y] of [[46,172],[108,184]])sparkle(x,y,2+Math.round(1.4*Math.sin(t*.005+x)))}
@@ -1495,9 +1503,10 @@ if(tapDown){
  if(!drag.grab)say('편자를 잡고 위로 끌어요')
 }
 if(drag.grab){
+ if(!snapped&&speed>.06)rubSound('grit',x,t,.39)
  let a=drag.sx+dx,b=drag.sy+dy
  drag.gap=Math.hypot(a,b);let near=drag.gap<(snapped?19:14)
- if(near&&!snapped&&!drag.clicked){drag.clicked=true;sound('pick',x);burst(78,233,mint,4)}
+ if(near&&!snapped&&!drag.clicked){drag.clicked=true;sound('seat',x);strike(78,233);burst(78,233,mint,4)}
  snapped=near
  sx=near?0:Math.round(Math.max(-26,Math.min(23,a)))
  sy=near?0:Math.round(Math.max(-23,Math.min(38,b)))
@@ -1517,7 +1526,17 @@ if(!down||e.pointerId!==hand||done||clock()<lock)return
 let [x,y]=point(e),[a,b]=knife,t=clock(),initial=e.type=='pointerdown',n=initial?1:Math.max(1,Math.ceil(dist(x,y,a,b)/3))
 if(!initial){
  speed=.45*speed+.55*Math.min(1,dist(x,y,a,b)*4/Math.max(8,t-drag.last))
- drag.last=t;drag.v=Math.sign(x-a)
+ drag.last=t
+ const vertical=Math.abs(y-b)>Math.abs(x-a)
+ const dir=Math.sign(vertical?y-b:x-a)
+ if(dir&&speed>.1){
+  if(drag.dir===-dir&&drag.vertical===vertical&&[1,4,7].includes(stage)&&rubbing&&t-lastRub<90){
+   drag.turnAt=t
+   if(!quiet.matches)burst(a,b,stage===1?'#a76537':G,3)
+  }
+  drag.dir=dir;drag.vertical=vertical
+ }
+ drag.v=Math.sign(x-a)
 }
 for(let j=1;j<=n&&down;j++)act(a+(x-a)*j/n,b+(y-b)*j/n,t,initial)
 knife=[Math.round(x),Math.round(y)]}
