@@ -1,0 +1,125 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MiniHoof · 바닥 긁기</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}body{margin:0;display:grid;place-items:center;background:#233e40;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:hidden}main{position:relative;width:min(100vw,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))/2));aspect-ratio:1/2;container-type:inline-size;overflow:hidden;color:#372336;font-family:'Apple SD Gothic Neo',sans-serif}canvas{width:100%;height:100%;display:block;image-rendering:pixelated}button{position:absolute;background:transparent;border:0;cursor:pointer;color:inherit;font:bold 5cqw sans-serif;width:13%;height:7%;padding:0}button:active{transform:translateY(2px)}#face{left:3%;top:4%;width:31%;height:17%}#feed{top:20%;left:3%;width:25%}#hint{right:3%;top:3%}#sound{right:3%;bottom:3%}#undo{left:3%;bottom:3%}h1,output,#num{position:absolute;margin:0;pointer-events:none;text-align:center}h1{font-size:6.2cqw;top:12%;left:32%;width:45%}#num{font:bold 4.6cqw monospace;top:7.8%;left:32%;width:45%}output{width:70%;left:15%;bottom:5%;font-size:4cqw;line-height:1.4;font-weight:bold;color:#fff3cd;text-shadow:0 2px #673d34}#again{display:none;left:25%;width:50%;bottom:3%;color:#ffefbf}#tip{position:absolute;left:7%;top:26%;width:86%;background:#fff2cf;border:3px solid #412633;padding:3%;font:bold 3.9cqw/1.6 sans-serif;pointer-events:none;text-align:center;box-shadow:0 4px #41263355} 
+</style>
+<main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip>가운데 V자 홈은 피하고 옆을 문질러 봐요<br>꿀빛에서 멈춰요. 분홍빛은 너무 깊어요</div></main>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),K='#392432',W='#fff1c5',B='#b85732',D='#803833',P='#e89762',G='#ffc452',R=Math.random;
+function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)}
+function line(x,y,X,Y,col,w=1){let n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,w,w,col)}
+function oval(x,y,a,b,col){for(let i=-b;i<=b;i++){let l=Math.round(a*Math.sqrt(1-i*i/b/b));box(x-l,y+i,2*l+1,1,col)}}
+function poly(col,v,edge=K){let ys=v.filter((_,i)=>i%2);for(let y=Math.min(...ys);y<=Math.max(...ys);y++){let z=[];for(let i=0;i<v.length;i+=2){let j=(i+2)%v.length,a=v[i+1],b=v[j+1];if((a>y)!=(b>y))z.push(Math.round(v[i]+(v[j]-v[i])*(y-a)/(b-a)))}
+z.sort((a,b)=>a-b);for(let k=0;k<z.length;k+=2)box(z[k],y,z[k+1]-z[k]+1,1,col)}
+if(edge)for(let i=0;i<v.length;i+=2)line(v[i],v[i+1],v[(i+2)%v.length],v[(i+3)%v.length],edge)}
+function icon(x,y,a,p){a.forEach((r,j)=>[...r].forEach((s,i)=>{if(p[s])box(x+i,y+j,1,1,p[s])}))}
+function key(x,y){box(x-8,y-6,17,15,K);box(x-6,y-8,13,19,K);box(x-7,y-5,15,12,W);box(x-5,y-7,11,16,W);box(x-5,y+7,11,2,P)}
+function star(x,y,f){icon(x-5,y-5,['.....k.....','....kgk....','....kgk....','kkkkgggkkkk','kgggggggggk','.kgggggggk.','..kgggggk..','..kgggggk..','.kgggkgggk.','.kgkk.kkgk.','.kk.....kk.'],{k:K,g:f?G:'#fff3cd'})}
+function scenery(){
+box(0,0,156,312,'#8dd6df')
+for(let [x,y] of [[10,12],[105,7],[145,26],[42,34]]){oval(x,y,17,3,W);oval(x+5,y-3,7,5,W);oval(x-5,y-2,5,4,W)}
+for(let x=0;x<156;x++){let h=48+7*Math.sin(x*.064);box(x,h,1,33,'#65ada1');box(x,55-5*Math.sin(x*.08),1,33,'#9aca74')}
+box(0,65,156,22,'#73a665')
+for(let x=0;x<156;x+=3)box(x,62+R()*8,2,1,R()<.4?W:'#d4de82')
+box(118,47,20,14,'#bd573f');box(125,52,6,9,K);poly('#85413e',[114,48,123,38,134,38,142,48]);poly('#d26743',[115,48,123,39,131,48]);box(122,44,3,3,W)
+for(let x of [0,8,149,155]){box(x-1,42,3,23,D);oval(x,38,7,16,'#326864');oval(x-2,34,6,12,'#509368');oval(x-3,30,4,7,'#9aca74')}
+for(let y of [77,105,133,161,189,217,245,273,301]){box(0,y,156,28,'#784337');box(0,y+1,156,25,'#b76a45');box(0,y+1,156,2,'#e9a466');for(let j=0;j<25;j++)box(R()*156,y+4+R()*19,2+Math.floor(R()*15),1,R()<.6?'#a9563e':'#ca8050')}
+box(0,73,156,5,K);box(0,74,156,2,P)
+poly('#315758',[10,91,145,91,155,271,1,271]);poly('#43837b',[10,88,145,88,155,266,1,266])
+for(let x=7;x<152;x+=5){box(x,261,3,1,'#a1c398');if(x>12&&x<142)box(x,93,3,1,'#a1c398')}
+for(let i=0;i<64;i++){let x=14+R()*126,y=99+R()*155;box(x,y,2,1,'#39746e')}
+oval(78,198,55,55,'#31645f')
+key(141,17);icon(137,12,['..kkkkk..','.kk...kk.','.kk...kk.','.....kk..','....kk...','...kk....','...kk....','.........','...kk....','...kk....'],{k:K})
+key(15,291);icon(9,286,['...k.kkkk...','..kkkkkkkkk.','.kkk.....kk.','kkkk.......k','.kkk.......k','..kk.......k','...........k','..k.......kk','..kk.....kk.','...kkkkkkk..'],{k:K})
+}
+function pony(m,t){
+g.save();g.translate(3,m==0?Math.round(Math.sin(t/520)):0)
+poly(B,[7,72,12,50,14,34,17,24,32,24,38,32,39,40,46,45,46,54,42,58,32,59,25,56,21,72])
+poly(D,[23,55,30,59,22,60,20,71,13,71],null)
+poly(W,[18,24,10,32,9,39,5,47,6,49,3,61,7,59,5,71,12,66,15,55,17,58,18,39,23,28])
+line(10,49,8,58,P);line(16,35,13,46,P)
+for(let x of [18,31]){let d=x==18?-1:1;poly(B,m?[x,24,x+d*10,27,x+d*9,31,x,29]:[x-2,26,x-2,18,x,15,x+2,16,x+3,24])}
+poly(W,[17,27,23,21,32,21,38,25,35,25,40,30,34,29,35,34,29,31,29,35,23,30,21,33])
+oval(39,51,9,8,K);oval(39,51,8,7,'#f2b17e');box(37,49,1,3,K);box(43,49,1,3,K)
+if(!m && t%4100<3800){line(24,41,26,39,K,2);line(26,39,28,41,K,2);line(38,54,40,55,K);line(40,55,42,54,K)}
+else{box(27,40,2,m?3:1,K);if(m)line(24,m==1?39:35,30,m==1?36:39,K,2);if(m==2)box(50,52,3,2,W)}
+g.restore()
+}
+let depth=new Uint8Array(156*312),total=0,clean=0,pink=0,carrots=3,angry=0,lock=0,done=false,hand,particles=[],knife=[91,207],last=0,muted=false,ac,help=false,score=0,stroke=0,seen=new Map()
+scenery()
+const bg=g.getImageData(0,0,156,312)
+function hoof(){
+poly(B,[56,78,99,78,102,130,53,130]);poly(W,[54,91,100,91,105,113,112,123,102,120,101,127,90,120,80,130,70,121,57,127,58,120,44,124,50,114])
+for(let y=109;y<250;y++)for(let x=20;x<137;x++){
+let u=x-78,v=(y-177)/65,a=Math.abs(u),r=Math.hypot(u/(52-v*4),v),notch=y<142?Math.max(0,1-a/22)*.16:0;r+=notch
+if(r>1)continue
+let value=r>.966?K:r>.89?(u+v*40>10?'#633735':'#985035'):r>.86?K:r>.816?'#d78b52':r>.79?'#915036':null
+if(!value){let f=(191-y)*.38
+if(y<193&&a<f+2)value=a>f-1?K:a>f-4?'#ac613c':a<2&&y<161?'#563031':u<0?'#894438':'#683738'
+else{depth[y*156+x]=1;total++;value=R()<.045?'#a06949':R()<.08?'#e6b57f':((x+2*y)%22<3?'#c69060':'#ce9968')}}
+box(x,y,1,1,value)}
+for(let [x,y] of [[47,167],[63,202],[88,215],[96,184],[43,190],[74,224],[105,163],[61,182]]){line(x,y,x+3,y-2,'#a56a49');box(x,y+1,3,1,'#f3c993')}
+}
+hoof()
+let base=g.getImageData(0,0,156,312)
+function blade(x,y){
+g.save();g.translate(Math.round(x),Math.round(y))
+poly('#b5c7cb',[0,0,3,-1,2,3,6,6,14,8,19,14,15,18,11,13,4,10,-1,5])
+line(0,4,5,9,'#fffaf0');line(6,9,12,11,W)
+poly('#824035',[15,18,20,13,23,14,37,28,37,32,34,35,30,35,15,21]);line(21,16,34,29,P,2);line(16,19,21,14,G,2);box(31,29,2,2,W);g.restore()
+}
+function audio(){try{if(!muted){ac??=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}}catch{}}
+function scrape(t){if(!ac||muted||t-last<42)return;last=t;let b=ac.createBuffer(1,Math.floor(ac.sampleRate*.085),ac.sampleRate),d=b.getChannelData(0),z=0;for(let i=0;i<d.length;i++){z=.58*z+.42*(R()*2-1);d[i]=z*.22*Math.sin(i/d.length*Math.PI)*(.75+.25*Math.sin(i*.024))}let s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start()}
+let text=$('output'),tip=$('#tip'),first=true,down=false;
+try{first=!localStorage.mhTried}catch{}
+function status(s){if(text.textContent!==s)text.textContent=s}
+function sparkle(x,y,k){for(let i=-k;i<=k;i++){box(x+i,y,1,1,W);box(x,y+i,1,1,W)}}
+function draw(t){
+g.putImageData(base,0,0)
+let paused=t<lock;
+if(paused){g.putImageData(bg,0,0);g.putImageData(base,0,-48,18,127,120,126)}
+pony(paused?2:angry?1:0,t)
+box(6,66,29,11,K);box(7,67,27,9,W);icon(9,67,['.......g.g','......ggg.','....kkg.gg','...koook..','..kooyok..','..kyoook..','.kooook...','.koook....','kook......','kk........'],{k:K,g:'#29705b',o:'#ff7c32',y:G})
+for(let i=0;i<3;i++)box(21+4*i,70,3,4,i<carrots?B:"#d8b99a")
+for(let i=0;i<3;i++)star(70+i*15,62,i<score)
+key(141,291);icon(135,285,['.....k......','....kk..k...','...kkk...k..','kkkkkk.k..k.','kkkkkk..k.k.','kkkkkk..k.k.','kkkkkk.k..k.','...kkk...k..','....kk..k...','.....k......'],{k:K});if(muted)line(135,296,146,284,D,2)
+if(!paused&&!done)blade(...knife)
+if((first||help)&&!down&&!done&&!paused){let x=Math.round(52+8*Math.cos(t*.003)),y=Math.round(181+16*Math.sin(t*.003));icon(x,y,['..kk........','..kwk.......','..kwk.......','..kwkkk.....','..kwkwkkk...','..kwwwwkwkk.','kkkwwwwwwkwk','kwwwwwwwwwwk','.kwwwwwwwwwk','..kwwwwwwwk.','...kwwwwwwk.','....kkkkkk..'],{k:K,w:W})}
+particles=particles.filter(p=>{let age=(t-p.t)/1000;if(age>.52)return false;let x=p.x+p.v*age,y=p.y-40*age+145*age*age;box(x,y,2,2,p.col);box(x+2,y-1,1,2,W);return true})
+if(done){for(let [x,y] of [[49,176],[81,212],[111,163]])sparkle(x,y,2+Math.round(1.5*Math.sin(t*.005+x)))}
+else status(paused?'잠시 쉬어 갈게요':angry?'얼굴을 쓰다듬어 주세요':clean?'꿀빛에서 멈춰요':'거친 바닥을 문질러요')
+requestAnimationFrame(draw)}
+function rub(x,y,t){
+let fresh=0,bad=0
+for(let a=Math.max(0,Math.round(x)-8);a<=Math.min(155,x+8);a++)for(let b=Math.round(y)-8;b<=y+8;b++){
+let i=b*156+a;if(!depth[i]||Math.hypot(a-x,b-y)>8||depth[i]>=4)continue
+let old=seen.get(i);if(old&&old[0]==stroke&&Math.hypot(x-old[1],y-old[2])<14)continue
+seen.set(i,[stroke,x,y]);let v=++depth[i]
+if(v==2){clean++;fresh++}if(v==4){pink++;bad++}
+let col=v==4?'#ec8890':(b+Math.round((a-78)**2/65))%15<1?'#ffe38a':b>208?'#f3a737':'#ffc452'
+let j=i*4;for(let k=0;k<3;k++)base.data[j+k]=parseInt(col.slice(1+k*2,3+k*2),16)
+}
+if(fresh+bad){scrape(t);if(particles.length<50)particles.push({x,y,v:R()*70-35,t,col:fresh?G:P})}
+if(bad){angry+=bad;if(angry>260){lock=t+2000;angry=0;down=false}}
+if(clean>=total*.94){
+for(let i=0;i<depth.length;i++)if(depth[i]==1){
+depth[i]=2;let a=i%156,b=Math.floor(i/156),hl=(b+Math.round((a-78)**2/65))%15<1;
+base.data.set(hl?[255,227,138]:b>208?[243,167,55]:[255,196,82],4*i)}
+done=true;down=false;lock=0;angry=0;score=pink/total<.05?3:pink/total<.18?2:1;status('');$('#again').style.display='block';tip.hidden=false;tip.textContent='손질 끝　'+score+' / 3　·　'+Math.round((1-pink/total)*100)+'% 정확도'}
+}
+function move(e){
+if(!down||e.pointerId!==hand||done||performance.now()<lock)return;
+let r=c.getBoundingClientRect(),x=(e.clientX-r.left)*156/r.width,y=(e.clientY-r.top)*312/r.height-(e.pointerType==='touch'?9:0),t=performance.now()
+if(y<90||y>256){down=false;return}
+let [X,Y]=knife,n=e.type==='pointerdown'?1:Math.max(1,Math.ceil(Math.hypot(x-X,y-Y)/3))
+for(let i=1;i<=n&&down;i++)rub(X+(x-X)*i/n,Y+(y-Y)*i/n,t)
+knife=[x,y]}
+c.onpointerdown=e=>{if(done||down||performance.now()<lock)return;audio();c.setPointerCapture(e.pointerId);hand=e.pointerId;stroke++;down=true;first=help=false;tip.hidden=true;try{localStorage.mhTried='1'}catch{}move(e)}
+c.onpointermove=move;c.onlostpointercapture=e=>{if(e.pointerId===hand)down=false}
+function calm(){angry=0;for(let i=0;i<5;i++)particles.push({x:35,y:44,t:performance.now(),v:R()*45-22,col:'#fe9090'})}
+$('#feed').onclick=()=>{if(carrots&&!done){carrots--;calm()}}
+$('#face').onpointerdown=calm;$('#face').onpointermove=e=>{if(e.buttons)angry=0}
+$('#sound').onclick=()=>{muted=!muted;audio();$('#sound').setAttribute('aria-pressed',!muted)}
+$('#hint').onclick=()=>{if(!done){help=!help;tip.hidden=!help}}
+$('#undo').onclick=$('#again').onclick=()=>{g.putImageData(bg,0,0);depth.fill(0);seen.clear();clean=total=pink=angry=lock=score=0;carrots=3;done=down=help=false;tip.hidden=true;tip.innerHTML='가운데 V자 홈은 피하고 옆을 문질러 봐요<br>꿀빛에서 멈춰요. 분홍빛은 너무 깊어요';$('#again').style.display='none';knife=[91,207];particles=[];hoof();base=g.getImageData(0,0,156,312)}
+requestAnimationFrame(draw)
+</script></html>
