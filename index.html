@@ -67,8 +67,14 @@ h1{font-size:5.4cqw}
  #panel.results article{animation:arrive .28s ease-out}
  @keyframes arrive{from{transform:translateY(1.5cqw);opacity:.6}}
 }
+#timing{position:absolute;top:18.27%;left:70%;width:25%;text-align:center;font:bold 4.1cqw/12cqw sans-serif;pointer-events:none}
+#panel .countin{position:absolute;left:5%;width:90%;bottom:19%;color:#fff4cf;background:#293f41;border:2px solid #392432;padding:2.6cqw 0;font:bold 4.1cqw/1.5 sans-serif}
+#panel .countin b{color:#99efd2}
+#panel .ticket{top:4%}
+#panel .tempo{position:absolute;top:26.5%;left:13%;width:74%;background:#214849;color:#fff4cf;padding:1.6cqw 0;border:2px solid #392432;font:bold 3.8cqw/1.45 sans-serif}
+#panel .tempo b{color:#98efcb}
 </style>
-<main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><div id=tools hidden><button>갈고리</button><button>줄</button><button>소독약</button></div><div id=task hidden></div><section id=panel></section></main><script>
+<main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><div id=tools hidden><button>갈고리</button><button>줄</button><button>소독약</button></div><div id=task hidden></div><div id="timing" hidden></div><section id=panel></section></main><script>
 let $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),K='#392432',W='#fff1c5',B='#b85732',D='#803833',P='#e89762',G='#ffc452',R=Math.random;
 function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function line(x,y,X,Y,col,w=1){let n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,w,w,col)}
@@ -377,6 +383,121 @@ poly('#b5c7cb',[0,0,3,-1,2,3,6,6,14,8,19,14,15,18,11,13,4,10,-1,5])
 line(0,4,5,9,'#fffaf0');line(6,9,12,11,W)
 poly('#824035',[15,18,20,13,23,14,37,28,37,32,34,35,30,35,15,21]);line(21,16,34,29,P,2);line(16,19,21,14,G,2);box(31,29,2,2,W);g.restore()
 }
+// One transport drives the score, the visible cue and the input windows.
+let song=null,usedBeat=-Infinity,beatReply='',replyUntil=0,hitOffset=0
+const bpm=()=>[88,100,112][guest]
+const beatSeconds=()=>60/bpm()
+const windowMs=()=>Math.min(158,beatSeconds()*245)
+function playTime(){
+ if(song?.bus&&ac?.state==='running'){
+  const stamp=ac.getOutputTimestamp?.()
+  if(stamp?.performanceTime>0&&Math.abs(clock()-stamp.performanceTime)<180){
+   return stamp.contextTime+Math.max(0,clock()-stamp.performanceTime)/1000
+  }
+  return ac.currentTime-Math.min(.16,ac.outputLatency||0)
+ }
+ return song?.bus?ac.currentTime:clock()/1000
+}
+function position(){
+ if(!song)return 0
+ return (playTime()-song.origin)/song.period
+}
+function stopSong(){
+ if(!song)return
+ clearInterval(song.timer)
+ if(song.bus){
+  const now=ac.currentTime
+  song.bus.gain.setTargetAtTime(0,now,.04)
+  const old=song.bus;setTimeout(()=>old.disconnect(),400)
+ }
+ song=null
+}
+function startSong(){
+ if(song&&song.horse===guest)return
+ stopSong()
+ const bus=compressor&&ac.createGain()
+ if(bus){bus.gain.value=.68;bus.connect(compressor)}
+ const period=beatSeconds()
+ song={horse:guest,period,bus,next:0,origin:(bus?ac.currentTime:playTime())+.45}
+ usedBeat=-Infinity
+ if(bus){schedule();song.timer=setInterval(schedule,40)}
+}
+// Original 16-bar pasture tune. Soft plucks over a low pulse with brushes on the offbeat.
+const chords=[[48,55,59,64],[43,55,59,62],[45,52,55,60],[41,53,57,60],
+ [50,53,57,60],[48,52,55,59],[41,53,57,60],[43,50,55,59]]
+const tune=[
+ [72,76,79,0],[74,0,71,67],[69,72,76,0],[77,76,72,0],
+ [74,77,81,0],[79,76,72,0],[69,72,0,76],[74,0,71,0],
+ [76,0,79,83],[81,79,74,0],[76,72,69,0],[72,0,77,76],
+ [74,69,72,77],[76,79,0,72],[69,0,72,69],[71,74,67,0]]
+function schedule(){
+ if(!song?.bus||document.hidden||ac.state!=='running')return
+ const s=song,p=s.period,now=ac.currentTime
+ s.next=Math.max(s.next,Math.ceil((now-s.origin)/p))
+ while(s.origin+s.next*p<now+.21){
+  const i=s.next++,at=s.origin+i*p,bar=Math.floor(i/4)%16,k=i%4,ch=chords[bar%8]
+  function tone(hz,volume,len,delay=0,bend=1){
+   const o=ac.createOscillator(),a=ac.createGain(),time=at+p*delay
+   o.frequency.setValueAtTime(hz,time)
+   if(bend!==1)o.frequency.exponentialRampToValueAtTime(hz*bend,time+.044)
+   a.gain.setValueAtTime(0,time);a.gain.linearRampToValueAtTime(volume,time+.005)
+   a.gain.exponentialRampToValueAtTime(.00001,time+len)
+   o.connect(a);a.connect(s.bus);o.start(time);o.stop(time+len+.01)
+  }
+  function pluck(note,volume,len,delay=0){
+   const f=440*2**((note-69+[0,2,-2][s.horse])/12)
+   tone(f,volume,len,delay);tone(f*2.003,volume*.32,len*.57,delay)
+   tone(f*3.01,volume*.11,len*.31,delay)
+  }
+  // A distinct wooden attack on every playable beat.
+  tone(k===0?243:219,k===0?.17:.135,.115,0,.59)
+  tone(k%2?954:736,.068,.067,0,.89)
+  if(k%2===0)pluck(ch[0]+(k?7:0),.09,p*2.4)
+  const lead=tune[bar][k]
+  if(lead)pluck(lead,[.048,.054,.041][s.horse],p*1.72)
+  pluck(ch[1+(k+bar)%3],k%2?.041:.032,p*1.5,.5)
+  if(k===0||k===2)pluck(ch[2],.032,p*2.6)
+  if(stage>=3){
+   const shaker=ac.createBufferSource(),env=ac.createGain(),t=at+p*.5
+   shaker.buffer=texture('air');env.gain.setValueAtTime(.0001,t)
+   env.gain.linearRampToValueAtTime(.045,t+.006);env.gain.exponentialRampToValueAtTime(.0001,t+.095)
+   shaker.connect(env);env.connect(s.bus);shaker.start(t,.05);shaker.stop(t+.11)
+  }
+ }
+}
+function acceptBeat(){
+ const pos=position(),i=Math.round(pos),ms=(pos-i)*song.period*1000
+ const ok=i>=0&&i>usedBeat&&Math.abs(ms)<=windowMs()
+ if(!ok){
+  beatReply=i<0?'빨라요':i<=usedBeat?'다음 박자':ms>0?'늦었어요':'빨라요'
+  replyUntil=clock()+Math.min(340,Math.max(145,(Math.ceil(pos)-pos)*song.period*1000-70))
+  if(active>=0)tip.textContent='초록빛에 맞춰 도구를 눌러요'
+  return false
+ }
+ usedBeat=i;hitOffset=ms;beatReply=Math.abs(ms)<=windowMs()/2?'딱!':'좋아요'
+ replyUntil=clock()+210
+ return true
+}
+function timingStrip(t){
+ const pos=position(),i=Math.round(pos),ms=(pos-i)*song.period*1000
+ const ready=!down&&i>=0&&i>usedBeat&&Math.abs(ms)<=windowMs()
+ const hit=t<replyUntil&&(beatReply==='딱!'||beatReply==='좋아요')
+ const col=hit?G:ready?mint:W
+ box(49,57,100,19,K);box(50,58,98,17,'#214849')
+ box(53,66,57,1,'#578181')
+ for(let n=1;n<=3;n++)for(let side of [-1,1])box(81+side*n*8,65,1,3,'#98b1a0')
+ for(let side of [-1,1]){
+  let x=81+side*(quiet.matches?15:Math.round(6+20*(Math.ceil(pos)-pos)))
+  chev(x,66,-side,col)
+ }
+ oval(81,66,8,8,ready?mint:hit?G:K);oval(81,66,6,6,ready?'#197057':'#315758')
+ box(82,62,1,7,col);box(83,62,3,2,col);oval(80,69,2,1,col)
+ const label=$('#timing')
+ const msg=hit?beatReply:down?'이어서':ready?'지금!':t<replyUntil?beatReply:'준비'
+ if(label.textContent!==msg)label.textContent=msg
+ label.style.color=hit?'#ffcf6b':ready?mint:t<replyUntil?'#ffb299':W
+}
+
 // Each material is generated once, then read at a different speed and offset per contact.
 let outputBus,compressor,rubbing=null,lastRub=-Infinity
 const textures=new Map()
@@ -393,7 +514,7 @@ function setVolume(){
 }
 function audio(){
  try{
-  if(muted){setVolume();return}
+  if(muted&&ac)setVolume()
   if(!ac){
    ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
    outputBus=ac.createGain();compressor=ac.createDynamicsCompressor()
@@ -436,7 +557,7 @@ function fadeTouch(){
 }
 function rubSound(kind,x,t,force=1){
  if(muted||!compressor)return
- if(rubbing&&t-lastRub<10)return
+ if(rubbing&&t-lastRub<10&&!(kind==='crust'&&rubbing.kind!=='crust'))return
  const now=ac.currentTime
  if(!rubbing||rubbing.kind!==kind){
   fadeTouch()
@@ -493,14 +614,16 @@ function sound(kind,x=78,accent=0){
   ping(base*2.43,.051,.16+.27*accent,.002)
   ping(base*3.07,.034,.1)
   if(heavy||finishHit||accent>.5)ping(base*1.49,.056,.42+.23*accent,.014)
+ }else if(kind==='snip'){
+  noise('grit',.15,.043);ping(704,.048,.052)
  }else if(kind==='clip'||kind==='bend'){
   const f=kind==='bend'?420:610
   noise('grit',.31,.052);noise('wood',.4,.11,.023)
   ping(f,.14,.055,0,.74);ping(f*.55,.155,.105,.029,.69)
   ping(f*2.77,.04+.03*accent,.089+.11*accent,.026)
  }else if(kind==='steam'){
-  noise('air',.22,.86,0,.89,.025);noise('grit',.13,.56,.026,1.1,.045)
-  for(let j=0;j<7;j++)noise('air',.095,.052,j*.05+R()*.04)
+  noise('air',.22,.86,.055,.89,.038);noise('grit',.13,.56,.095,1.1,.05)
+  for(let j=0;j<7;j++)noise('air',.095,.052,.064+j*.05+R()*.04)
  }else if(kind==='crumble'){
   for(let j=0;j<5;j++)noise('wood',.6-j*.07,.115,j*.027+.006*R(),.85+R()*.3)
   ping(159,.125,.115,0,.5)
@@ -517,26 +640,15 @@ function sound(kind,x=78,accent=0){
  }else if(kind==='grain')noise('grit',.16,.078,0,.74)
  else{noise('wood',.37,.09);ping(344,.085,.079,0,.68)}
 }
-// An optional echo of the player's timing. These values never enter scoring.
-const pulse={last:-Infinity,interval:0,chain:0,glow:0,x:0,y:0,at:-Infinity}
-function resetPulse(){
- Object.assign(pulse,{last:-Infinity,interval:0,chain:0,glow:0,at:-Infinity})
-}
-function preferred(){return [610,480,360][guest]}
+const pulse={glow:0,x:0,y:0,at:-Infinity}
+function resetPulse(){pulse.glow=0;pulse.at=-Infinity}
 function respond(kind,x,y,perfect=false){
- const t=clock(),elapsed=t-pulse.last,base=preferred()
- const regular=elapsed>=170&&elapsed<1120&&
-   (Math.abs(elapsed-base)<base*.23||pulse.interval>0&&Math.abs(elapsed-pulse.interval)<Math.max(65,pulse.interval*.21))
- if(elapsed>=135||stage===8){
-  pulse.chain=perfect||regular?Math.min(4,pulse.chain+1):0
-  pulse.interval=elapsed>=170&&elapsed<1120?elapsed:base
-  pulse.last=t
- }
- pulse.glow=perfect?1:pulse.chain/4
+ const t=clock(),elapsed=t-pulse.at
+ pulse.glow=perfect?1:Math.max(.2,1-Math.abs(hitOffset)/windowMs())
  pulse.x=x;pulse.y=y;pulse.at=t
  if(kind)sound(kind,x,pulse.glow)
- else if(stage===7&&pulse.glow)sound('polish',x,pulse.glow)
- if(pulse.glow&&elapsed>=100)burst(x,y,guest===1?mint:G,Math.round(2+4*pulse.glow))
+ else if(stage===7)sound('polish',x,pulse.glow)
+ if(elapsed>=100)burst(x,y,guest===1?mint:G,Math.round(2+4*pulse.glow))
 }
 function showPulse(t){
  if(quiet.matches)return
@@ -549,7 +661,7 @@ function showPulse(t){
   }
  }
  if(done||phase||![3,6,7,10].includes(stage))return
- const left=(pulse.interval||preferred())-(t-pulse.last)
+ const left=(Math.ceil(position())-position())*song.period*1000
  if(left>175||left< -75)return
  let list=stage===6?clips:stage===7?(guest===1?special.rim:zones):nails
  let i=stage===6?nextClip():stage===7&&guest===1?rail.indexOf(false):list.findIndex((_,i)=>!hit[i])
@@ -599,8 +711,8 @@ function splitWall(i){
  if(!thickWall.delete(i))return false
  const [x,y]=clips[i]
  strike(x,y);burst(x,y,'#e9a769',9);respond('clip',x,y)
- drag.split=i;drag.hold=clock()
- say('한 겹 더 · 꾹 또는 톡',600)
+ drag.split=i;drag.hold=clock();drag.nextBeat=Math.ceil(position()+.37)
+ say('다음 박자까지 꾹',500)
  return true
 }
 const parts=['왼쪽','앞코','오른쪽']
@@ -731,6 +843,7 @@ function treat(x,y){
  const [a,b]=issues[guest]
  if(guest===1){
   if(Math.abs(x-a)>13)return
+  if(Math.abs(y-b)<18)rubSound('rasp',x,clock())
   if(Math.abs(y-b)<=16)drag.from??=y
   if(drag.from==null||Math.abs(y-drag.from)<15||Math.min(y,drag.from)>b||Math.max(y,drag.from)<b)return
  }else if(dist(x,y,a,b)>13)return
@@ -817,6 +930,7 @@ function stampList(){return current().missions.map(i=>i+'단계').join(' · ')}
 function selection(){
  const h=current(),r=book[guest]
  return '<div class="ticket"><b>'+h.name+'</b><small>'+h.tag+'</small><strong>'+h.reward+' 편자  ·  '+stampList()+'</strong><small>세 단계의 도장을 한 판에 모아요</small></div>'+
+ '<div class="tempo"><b>♪ '+bpm()+' BPM</b>　초록빛에 맞춰 시작</div>'+
  '<button class="prev" aria-label="이전 말">‹</button><button class="next" aria-label="다음 말">›</button>'+
  '<div class="record">'+(r.visits?'최고 '+r.stars+'점　도장 '+r.seals+'개':'첫 방문')+'　'+(r.won?h.reward+' 편자 획득':'')+'</div>'+
  '<button class="swap" aria-label="편자 바꾸기">'+bootIcon(metal,true)+'　'+(metal<0?'은빛':herd[metal].reward)+'　›</button>'
@@ -882,12 +996,16 @@ function die(){
  return [x,81+Math.round(y/2)]
 }
 function customText(long=false){
+ if(stage===10&&phase)return '한 박자에 하나씩 위로 쓱'
+ if(stage===5&&!turn)return '초록빛에 시작해 한 획으로'
+ if(stage===8&&!phase&&!down)return '박자에 맞춰 누른 채 달궈요'
  if(long&&stage===8&&phase)return '두 원이 겹칠 때 톡. 늦으면 다음 원을 기다려요'
- if(!long&&stage===3&&!phase&&order.length===1)return '반짝일 때 톡, 천천히 해도 돼요'
+ if(!long&&stage===3&&!phase)return '한 박자에 못 하나씩 톡'
  if(long&&stage===3&&!phase)return '못을 톡톡 펴요. 박자가 이어지면 맑게 울려요'
  if(long&&stage===10&&!phase&&guest!==2)return '왼쪽과 오른쪽 못을 번갈아 톡톡 두드려요'
+ if(stage===1&&!moves&&!long)return '초록빛에 손을 대고 쭉 쓸어요'
  if(stage===4&&hardSpot())return long?'짙은 곳은 길게 왕복해요. 꿀빛에서 멈춰요':'짙은 곳은 왕복으로 쓱쓱'
- if(stage===6&&thickWall.size)return long?'두 줄은 꾹 누르거나 두 번 톡. 한쪽 끝부터 잘라요':'두 줄은 꾹 또는 두 번 톡'
+ if(stage===6&&thickWall.size)return long?'한쪽 끝부터 잘라요. 두 줄은 다음 박자까지 눌러요':'두 줄은 다음 박자까지 꾹'
  if(stage===9&&phase)return long?'모루에서 덜 펴진 부분이에요. 주황 점을 두드려 밀착시켜요':parts[gaps[0]]+' 뜬 곳을 톡'
  if(stage===8&&guest===0&&phase)return '앞코 · 왼쪽 · 오른쪽  '+turn+'/3'
  if(stage===1&&guest&&mud.length>6)return guest===1?'양옆의 흙을 위아래로 쓱':'앞코에 뭉친 흙을 쓸어요'
@@ -952,6 +1070,7 @@ function pullRock(x,y,initial){
  const [a,b]=issues[0]
  if(initial)drag.hooked=dist(x,y,a-hookPull,b)<21
  if(!drag.hooked)return
+ if(Math.abs(x-drag.x)>1)rubSound("grit",x,clock(),.54)
  hookPull=Math.max(0,Math.min(special.hookTravel,Math.round(drag.x-x)))
  if(hookPull<special.hookTravel)return
  hit[0]=1;extract=false;down=false;active=-1;knife=[86,221]
@@ -971,7 +1090,8 @@ function slideClip(x,y,t,initial){
  if(splitWall(index))return
  drag.clip=index
  order.push(index);hit[index]=1;strike(...clips[index]);burst(...clips[index],P,5)
- if(t-last>68||initial){respond('clip',...clips[index]);last=t}
+ if(t-last>56||initial){respond('clip',...clips[index]);last=t}
+ else if(t-last>25)sound('snip',x)
  if(order.length===clips.length)finish()
 }
 function drawRail(x,y){
@@ -998,14 +1118,15 @@ function fileRim(x,y,t,initial){
  if(initial||Math.hypot(dx,dy)<.3)return
  let worked=false
  special.rim.forEach(([a,b],i)=>{
-  if(rail[i]||dist(x,y,a,b)>10)return
+  if(dist(x,y,a,b)>10)return
+  if(rail[i]){rubSound('rasp',x,t,.42);return}
   const theta=(i-9)*.19
   if(Math.abs(dx*Math.cos(theta)-dy*Math.sin(theta))<Math.hypot(dx,dy)*.5)return
   rail[i]=true;worked=true;burst(a,b,W,3)
  })
  if(worked){
   rubSound('rasp',x,t)
-  if(t-last>145){respond(null,x,y);last=t}
+  if(rail.filter(Boolean).length%5===0&&t-last>100){respond(null,x,y);last=t}
  }
  if(rail.every(Boolean))finish()
 }
@@ -1045,6 +1166,10 @@ function endPractice(){
 }
 function startStage(n){
  fadeTouch();resetPulse()
+ $('#timing').hidden=n<1||n>10
+ replyUntil=0
+ if(n>=1&&n<=10)startSong()
+ else stopSong()
  if(n===12){lastBeat=-1;tracks=[]}
  if(!training&&(n===1||n===-1))report=''
 
@@ -1074,7 +1199,7 @@ g.putImageData(bg,0,0);depth.fill(0);total=clean=pink=0;hoof();base=g.getImageDa
 if(n==1){mud=[];for(let y=121;y<=233;y+=8)for(let x=23;x<138;x+=8)if(radius(x,y)<.91&&(!guest||rough(x,y)))mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
 c.ariaLabel=names[n]+' · '+(customText(true)||hints[n])
 }else{
-let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3>':n==-1?selection():n==11?report:''
+let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3><div class="countin"><b>♪ 초록빛에 맞춰 톡</b><small>쓸 때는 첫 박자만 맞추고 쭉 이어요</small></div>':n==-1?selection():n==11?report:''
 panel.innerHTML=title+'<button class="primary">'+(n==0?'말 만나기':n==-1?'손질 시작':n==12?(report?'결과 보기  ›':'마구간으로  ›'):'마구간으로')+'</button>'
 let b=$('#panel .primary')
 if(n==-1)selectButtons()
@@ -1095,8 +1220,12 @@ if(n===12){
 b.onclick=()=>{audio();startStage(n==0?-1:n==-1?1:n===12&&report?11:-1)}
 }}
 function finish(v=errors==0?3:errors<=2?2:1){
+$('#timing').hidden=true
 marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=tools.hidden=true;lock=0;angry=0;status('');finishedAt=clock();again.textContent=training?'결과로 돌아가기':stage==10?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750}
-function ring(t){let period=current().beats[Math.min(2,turn)];return 36-32*((t-cycle)%period)/period}
+function ring(t){
+ const p=position(),delta=(p-Math.round(p))*song.period*1000
+ return Math.max(3,16-delta*6/windowMs())
+}
 function shoe(dx=0,dy=0,tone=steel,ghost=false){
 if(stage>=9&&tone===steel&&metal>=0)tone=herd[metal].color
 for(let k of [6,5,3])for(let j=-46;j<=46;j++){
@@ -1120,7 +1249,8 @@ if(t-impact<155&&impact&&!quiet.matches){
  const rise=1-rebound(t);hammer(contact[0],contact[1]-Math.round(rise*(16+6*pulse.glow)))
 }else if(!done)hammer(ax,ay-19)
 if(!done){oval(ax,ay,4,4,K);sparkle(ax,ay,3)}
-for(let r of [16,ring(t)])for(let a=0;a<120;a++)box(ax+Math.cos(a*.053)*r,ay+Math.sin(a*.053)*r,2,2,Math.abs(ring(t)-16)<=rules.center?mint:Math.abs(ring(t)-16)<6?G:r==16?mint:W)
+const radiusNow=ring(t)
+for(let r of [16,radiusNow])for(let a=0;a<120;a++)box(ax+Math.cos(a*.053)*r,ay+Math.sin(a*.053)*r,2,2,Math.abs(radiusNow-16)<=rules.center?mint:Math.abs(radiusNow-16)<6?G:r==16?mint:W)
 for(let i=0;i<3;i++){
  const pos=strikeOrder[guest].indexOf(i)
  oval(62+i*16,222,5,5,K)
@@ -1237,7 +1367,7 @@ function scrapeHint(t,q){
  return [i%156,Math.floor(i/156)+3*q]
 }
 function finger(t){
-let p=t%1600/1600,q=Math.sin(p*6.28),a=issues.find((_,i)=>!hit[i]),b=nails.find((_,i)=>!hit[i]),z=zones.find((_,i)=>!hit[i])
+let p=(position()+1)%1,q=Math.sin(p*6.28),a=issues.find((_,i)=>!hit[i]),b=nails.find((_,i)=>!hit[i]),z=zones.find((_,i)=>!hit[i])
 let point=[null,mud[0]&&[mud[0][0]+10*q,mud[0][1]],a,phase?[78+p*33*feet[guest].pull,224+p*33]:b,stage==4?scrapeHint(t,q):null,path[Math.min(16,turn+Math.floor(p*4))],clips.find((_,i)=>!hit[i]),z&&[z[0]+q*14,z[1]],phase?[78,171]:[78,219],[edge(0)[0]+sx*(1-p),edge(0)[1]+sy*(1-p)],b&&[b[0],b[1]-(phase?p*23:0)]][stage]
 if(stage===6&&order[0]===clips.length-1&&succeeds())point=clips[clips.length-order.length-1]
 if(stage===10&&!phase&&order.length&&succeeds())point=nails.find(([x],i)=>!hit[i]&&(x-78)*(nails[order.at(-1)][0]-78)<0)
@@ -1282,7 +1412,8 @@ missionUI()
 pony(paused?2:angry?1:0,t)
 box(6,66,29,11,K);box(7,67,27,9,W);icon(9,67,['.......g.g','......ggg.','....kkg.gg','...koook..','..kooyok..','..kyoook..','.kooook...','.koook....','kook......','kk........'],{k:K,g:'#29705b',o:'#ff7c32',y:G})
 for(let i=0;i<3;i++)box(21+4*i,70,3,4,i<carrots?B:"#d8b99a")
-for(let i=0;i<3;i++){
+if(!done)timingStrip(t)
+else for(let i=0;i<3;i++){
  const age=t-finishedAt-i*105
  const on=i<score&&(quiet.matches||age>0)
  const jump=on&&!quiet.matches&&age<235?Math.round(4*Math.sin(age/235*Math.PI)):0
@@ -1299,12 +1430,13 @@ else {
 if(stage===6&&down&&drag.split!=null){
  const i=drag.split,[a,b]=clips[i]
  if(dist(...knife,a,b)>13)down=false
- else if(t-drag.hold>=360){
+ else if(position()>=drag.nextBeat){
+  usedBeat=drag.nextBeat;hitOffset=0
   drag.split=null;until=0
   if(guest===1)slideClip(a,b,t,true)
   else tap(clips,a,b)
  }else{
-  for(let j=0;j<24*(t-drag.hold)/360;j++)box(a+9*Math.sin(j*.262),b-9*Math.cos(j*.262),2,2,mint)
+  for(let j=0;j<24*bound(1+position()-drag.nextBeat);j++)box(a+9*Math.sin(j*.262),b-9*Math.cos(j*.262),2,2,mint)
  }
 }
 if(stage==8&&!phase&&!down&&t>heatTime+500){heat=Math.max(0,heat-(t-heatTime-500)*.00025);heatTime=t-500}
@@ -1334,6 +1466,7 @@ case 1:{
 if(!guest)loosen(x,y,t)
 let before=mud.length;mud=mud.filter(([a,b])=>dist(x,y,a,b)>16)
 if(before!=mud.length){burst(x,y,'#75432b',Math.min(5,before-mud.length+1));rubSound('brush',x,t)}
+if(before===mud.length&&radius(x,y)<1.05&&!tapDown&&speed>.05)rubSound('brush',x,t,.38)
 if(before!==mud.length||radius(x,y)<1.14)drag.brushed=true
 if(mud.length&&mud.length<=3) say('남은 흙을 쓸어 내요',500)
 if(!mud.length&&(guest||crust.every(o=>o.broken)))finish()
@@ -1342,17 +1475,17 @@ case 2:
 if(remedy){treat(x,y);break}
 if(extract){pullRock(x,y,tapDown);break}
 if(active<0){let i=nearest(issues,x,y,16)
-if(i>=0){active=i;sound('pick');down=false;tools.hidden=false;tip.hidden=false;tip.textContent=issues[i][2]+' · 어떤 도구를 쓸까요?';until=0;status('')}}
+if(i>=0){active=i;sound('pick');down=false;tools.hidden=false;tip.hidden=false;tip.textContent=issues[i][2]+' · 박자에 맞춰 도구 선택';until=0;status('')}}
 break
 case 3:if(!phase){if(tapDown){tap(nails,x,y);down=false}}
-else if(drag.y>=186&&Math.abs(drag.x-78)<55){const next=Math.max(0,Math.round(dy*.85));if(next>shift)rubSound('wood',x,t);shift=next;pullDrift=Math.max(pullDrift,Math.abs(dx-dy*feet[guest].pull));if(shift>=22&&Math.abs(dx-dy*feet[guest].pull)<=15){sound('release',x);burst(x,y,B);finish()}}
+else if(drag.y>=186&&Math.abs(drag.x-78)<55){const next=Math.max(0,Math.round(dy*.85));if(next>shift)rubSound('wood',x,t);shift=next;pullDrift=Math.max(pullDrift,Math.abs(dx-dy*feet[guest].pull));if(shift>=22&&Math.abs(dx-dy*feet[guest].pull)<=15){fadeTouch();sound('release',x);burst(x,y,B);finish()}}
 else if(tapDown)miss('아래쪽 집게를 잡아요')
 break
 case 4:rub(x,y,t);break
 case 5:
 if(!turn&&dist(x,y,...path[16])<13)path.reverse()
 if(dist(x,y,...path[turn])<(tapDown?13:10)){
- const p=path[turn++];burst(...p,G,2);rubSound('silk',x,t,1.45)
+ const p=path[turn++];burst(...p,G,2);rubSound('silk',x,t,1.85)
  if(turn==path.length)finish()
 }else if(!drag.warn&&Math.min(...path.map(p=>dist(x,y,...p)))>15){drag.warn=true;miss('초록 점부터 이어요')}
 else if(tapDown&&dist(x,y,...path[turn])>14)say('초록 점부터 이어요')
@@ -1372,9 +1505,8 @@ if(wear[i]>=17){respond(null,...zones[i]);hit[i]=1;burst(...zones[i],W,5);if(hit
 case 8:
 if(!tapDown){if(!phase&&dist(x,y,78,171)>80){down=false;heatTime=t}break}
 if(!phase){if(dist(x,y,78,171)>77)down=false;else rubSound("fire",78,t)}
-else{down=false;let off=dist(x,y,...die())>=special.dieRadius;if(!off&&Math.abs(ring(t)-16)<6){if(Math.abs(ring(t)-16)<=rules.center){fine++;say('정중앙  '+fine+' / 2',550)}else{bends.push(part());say(parts[part()]+' · 맞출 때 보정해요',850)}strike(...die());respond('hammer',...die(),Math.abs(ring(t)-16)<=rules.center);burst(...die(),G,16);turn++;flash=t+160;cycle=t;if(turn==3)finish()}
-else if(off)miss('빛나는 원 안을 눌러요')
-else say(ring(t)>16?'조금 더 기다려요':'다음 원에 맞춰 보세요',650)}
+else{down=false;let off=dist(x,y,...die())>=special.dieRadius;if(!off){if(Math.abs(hitOffset)<=windowMs()/2){fine++;say('정중앙  '+fine+' / 2',550)}else{bends.push(part());say(parts[part()]+' · 맞출 때 보정해요',850)}strike(...die());respond('hammer',...die(),Math.abs(hitOffset)<=windowMs()/2);burst(...die(),G,16);turn++;flash=t+160;cycle=t;if(turn==3)finish()}
+else miss('빛나는 원 안을 눌러요')}
 break
 case 9:
 if(phase){if(tapDown)seat(x,y);break}
@@ -1386,7 +1518,7 @@ if(tapDown){
 if(drag.grab){
  let a=drag.sx+dx,b=drag.sy+dy
  drag.gap=Math.hypot(a,b);let near=drag.gap<(snapped?19:14)
- if(near&&!snapped){sound('pick');burst(78,233,mint,4)}
+ if(near&&!snapped&&!drag.clicked){drag.clicked=true;sound('pick',x);burst(78,233,mint,4)}
  snapped=near
  sx=near?0:Math.round(Math.max(-26,Math.min(23,a)))
  sy=near?0:Math.round(Math.max(-23,Math.min(38,b)))
@@ -1413,7 +1545,7 @@ knife=[Math.round(x),Math.round(y)]}
 c.onpointerdown=e=>{
 if(!e.isPrimary||stage<1||stage>10||done||down||clock()<lock||active>=0)return
 let [x,y]=point(e);if(y<82||y>279)return
-audio();c.setPointerCapture(e.pointerId);hand=e.pointerId;stroke++;moves++;down=true;tip.hidden=true;drag={x,y,lastBrush:x,t:clock(),last:clock(),prevX:x,prevY:y,v:0,heat};speed=0;until=0;move(e)}
+audio();if(!acceptBeat())return;c.setPointerCapture(e.pointerId);hand=e.pointerId;stroke++;moves++;down=true;tip.hidden=true;drag={x,y,lastBrush:x,t:clock(),last:clock(),prevX:x,prevY:y,v:0,heat};speed=0;until=0;move(e)}
 c.onpointermove=move
 c.onpointerup=e=>{
 if(!down||e.pointerId!==hand)return
@@ -1427,8 +1559,12 @@ if(stage==10&&phase&&drag.nail>=0)say('못 끝을 조금 더 위로 밀어요');
 if(gaps.length){phase=1;snapped=false;until=0;sound('pick');$('h1').textContent='편자 보정'}else finishFit()}else if(dist(sx,sy,drag.sx,drag.sy)>6)say('놓은 자리에서 더 끌어 보세요')}
 }
 c.onlostpointercapture=e=>{if(e.pointerId==hand&&down){down=false;hookPull=0;if(stage==9&&!done){snapped=false}if(stage==3)shift=0}}
-Array.from(tools.children).forEach((b,i)=>b.onclick=()=>{
-if(active<0||clock()<lock)return
+Array.from(tools.children).forEach((b,i)=>{
+ b.onpointerdown=e=>{if(e.isPrimary&&e.button===0)choose(i)}
+ b.onclick=e=>{if(!e.detail)choose(i)}
+})
+function choose(i){
+if(active<0||clock()<lock||!acceptBeat())return
 audio()
 if(guest&&i===guest&&active===i){
  remedy=true;active=-1;tools.hidden=tip.hidden=true;until=0;sound('pick');return
@@ -1437,7 +1573,7 @@ if(!guest&&active===0&&i===0){
  extract=true;active=-1;tools.hidden=tip.hidden=true;until=0;sound('pick');return
 }
 if(i==active){knife=[86,221];hit[i]=1;burst(...issues[i].slice(0,2),mint);sound(['stone','rasp','drop'][i],issues[i][0]);active=-1;tools.hidden=tip.hidden=true;say(['돌을 뺐어요','갈라진 곳을 다듬었어요','홈을 소독했어요'][i],800);if(hit.filter(Boolean).length==3)finish()}
-else{miss('다른 도구를 골라요');tip.textContent=['돌은 갈고리로 빼요','갈라진 벽은 줄로 다듬어요','어두운 홈은 소독해요'][active]}})
+else{miss('다른 도구를 골라요');tip.textContent=['돌은 갈고리로 빼요','갈라진 벽은 줄로 다듬어요','어두운 홈은 소독해요'][active]}}
 $('#feed').onclick=()=>{if(carrots&&!done){carrots--;calm()}}
 $('#face').onpointerdown=calm;$('#face').onpointermove=e=>{if(e.buttons)angry=0}
 function toggleAudio(){
