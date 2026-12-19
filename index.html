@@ -71,6 +71,20 @@ h1{font-size:5.4cqw}
 #panel .countin{position:absolute;left:5%;width:90%;bottom:19%;color:#fff4cf;background:#293f41;border:2px solid #392432;padding:2.6cqw 0;font:bold 4.1cqw/1.5 sans-serif}
 #panel .countin b{color:#99efd2}
 #panel .ticket{top:4%}
+#panel .waiting{position:absolute;display:flex;gap:1.5%;left:5%;width:90%;top:72.6%;height:9%}
+#panel .waiting button{position:static;flex:1;height:100%;padding:0;font-size:4.4cqw;background:#f7dca9}
+#panel .waiting button[aria-pressed=true]{color:#fff1cb;background:#285755;box-shadow:inset 0 -1.2cqw #18383c,0 1cqw #392432}
+#panel .waiting button{display:flex;justify-content:center;align-items:center;gap:1cqw}
+#panel .waiting canvas{width:11cqw;height:13cqw}
+#panel .waiting span{color:inherit;letter-spacing:0}
+#panel .waiting small{font-size:3.4cqw}
+#panel .swap,#panel.hasGuest .primary{bottom:6%}
+#panel .ticket{top:4%;padding:1.4cqw 0;box-shadow:0 1cqw #843e30}
+#panel .ticket strong{margin:0}
+#panel .extend{left:32%;width:36%;top:21%;height:6%;font-size:3.6cqw;color:#fff2cc;background:#285755;box-shadow:0 .8cqw #392432}
+#panel.results .upnext{left:7%;width:86%;bottom:15.3%;height:8.6%;font-size:4cqw;background:#295451;color:#fff1ce;box-shadow:0 .9cqw #392432}
+#panel.results .upnext small{color:#aaecd0;font-size:3.5cqw}
+#panel.results button[data-lesson]{height:8.55cqw}
 </style>
 <main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><div id=tools hidden><button>갈고리</button><button>줄</button><button>소독약</button></div><div id=task hidden></div><section id=panel></section></main><script>
 let $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),K='#392432',W='#fff1c5',B='#b85732',D='#803833',P='#e89762',G='#ffc452',R=Math.random;
@@ -110,15 +124,15 @@ function pigment(c){
  if(!colorMemo.has(c))colorMemo.set(c,(0xff000000|parseInt(c.slice(5),16)<<16|parseInt(c.slice(3,5),16)<<8|parseInt(c.slice(1,3),16))>>>0)
  return colorMemo.get(c)
 }
-function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0){
+function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=guest){
  const C=Math.cos(yaw),S=Math.sin(yaw),tau=2*Math.PI
  const round=Math.round,cos=Math.cos,sin=Math.sin
- const {coat,shade,mane}=current()
+ const {coat,shade,mane}=herd[horseId]
  const [light,half,deep,lock,gloss,nose,rose]=[
  ['#eea768','#ce7142','#77392e','#df9a52','#fffbe0','#764438','#f59870'],
  ['#fffbe8','#eee7d7','#847587','#41405c','#97a4bf','#826574','#f29a89'],
  ['#96667b','#734e61','#3c2b43','#a35345','#ffd080','#412f40','#d57875']
- ][guest]
+ ][horseId]
  const palette=(...cols)=>cols.map(pigment)
  const fur=palette(deep,shade,coat,half,light),hair=palette(lock,lock,mane,mane,gloss)
  const socks=palette('#a68371','#dcb797','#ffebc6','#fff4d6','#fffbe6')
@@ -178,7 +192,7 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0){
    const elbow=body(hip+(front===1?-1:3)+stride*.23,v,22)
    const ankle=point(fx-1,v,5+up*8)
    sweep([[body(hip,v,30),7],[elbow,front===1?4.1:5.4],[knee,2.8],[ankle,2.1],[foot,2.4]],fur)
-   if(guest!==1&&(guest!==2||front===side))sweep([[point(fx-1,v,7+up*8),2.35],[foot,2.6]],socks)
+   if(horseId!==1&&(horseId!==2||front===side))sweep([[point(fx-1,v,7+up*8),2.35],[foot,2.6]],socks)
    ball(foot,3.6,2.55,3.6,hoof)
    if(dirty)ball(point(fx-.4,v,4+up*8),3.1,2,3.1,flat('#855136'))
    else ball(point(fx,v,.5+up*8),3.7,1.1,3.7,flat(metal<0?steel:herd[metal].color))
@@ -194,7 +208,7 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0){
    const flow=[]
    for(let j=0;j<=11;j++){
     let q=j/11,wave=sin(4*q-t*.004)
-    flow.push([body(-20-11*q-10*pace*q-3*sin(q*3)+strand*1.6,(strand-1)*2+q*wave*3,33+4*sin(q*Math.PI)-q*([26,21,28][guest]-pace*13)+q*(wave*2+strand*1.4)),2.6+2.3*sin(q*3.14)-q*2])
+    flow.push([body(-20-11*q-10*pace*q-3*sin(q*3)+strand*1.6,(strand-1)*2+q*wave*3,33+4*sin(q*Math.PI)-q*([26,21,28][horseId]-pace*13)+q*(wave*2+strand*1.4)),2.6+2.3*sin(q*3.14)-q*2])
    }
    sweep(flow,strand===1?hair:palette(lock,lock,lock,mane,mane))
   }
@@ -207,13 +221,13 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0){
   let q=j/5,sway=sin(t*.005+j*.83)*pace
   const pt=(u,v,z)=>portrait?[52+u,46-z,-u*.1+v]:body(19+u,v,49+z+nod*(1-q))
   const u=-3-10*q,z=6-q*14
-  const len=[10,7,12][guest]+sway*1.6
+  const len=[10,7,12][horseId]+sway*1.6
   sweep([[pt(u,0,z),4.5],[pt(u-3,3,z-2),4.6],[pt(u-5-pace*3,6,z-len*.62),3.7],[pt(u-7-pace*4,8,z-len),1]],hair)
  }
  // Face: cheek, tapered nasal bridge and a soft, darker lower lip.
  ball(head(0,0,0),11.5,11.7,11.5,fur)
  strand([[0,0,1,10.5],[7,0,-1,8.9],[14,0,-8,6.1]],fur)
- const muzzle=palette('#422936',nose,nose,guest===1?'#b89292':guest===2?'#855d68':'#be7857',guest===1?'#e8b7a0':'#cf9173')
+ const muzzle=palette('#422936',nose,nose,horseId===1?'#b89292':horseId===2?'#855d68':'#be7857',horseId===1?'#e8b7a0':'#cf9173')
  ball(head(14.4,0,-9),7,5.8,7,muzzle)
  for(const side of [-1,1]){
   let tilt=(mood?5:1.6)*side
@@ -234,10 +248,10 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0){
   ball(head(18.5,side*5.2,-7.6),1.55,1.25,1.6,ink)
   strand([[12,side*6.7,-10.2,.9],[15,side*6.2,-11.6,.88],[18,side*4.95,-11.3,.8]],ink)
  }
- strand([[12,0,5,guest===2?3.2:1.8],[15,0,1,guest===1?2.5:1.6],[18,0,-5,1.35]],socks)
+ strand([[12,0,5,horseId===2?3.2:1.8],[15,0,1,horseId===1?2.5:1.6],[18,0,-5,1.35]],socks)
  for(let j=-1;j<=1;j++){
   let k=j===0?1:0
-  strand([[-3,j*3,10,3.3],[3,j*4,11,4],[7,j*5,9,3.1],[10,j*4+2,guest===1?6:4+k,1]],hair)
+  strand([[-3,j*3,10,3.3],[3,j*4,11,4],[7,j*5,9,3.1],[10,j*4+2,horseId===1?6:4+k,1]],hair)
  }
  // One pixel of ink around the combined silhouette, never between joints.
  const outline=pigment(K)
@@ -668,7 +682,7 @@ function sparkle(x,y,k){for(let i=-k;i<=k;i++){box(x+i,y,1,1,W);box(x,y+i,1,1,W)
 const crustDepth=new Uint8Array(depth.length)
 let patches=[],thickWall=new Set(),bends=[],gaps=[],fitScore=0,fitStamp=false
 function prepareCraft(n){
- const visit=Math.max(0,book[guest].visits-(training?1:0))
+ const visit=job.visit
  if(n===4){
   crustDepth.fill(0)
   const spots=[
@@ -676,14 +690,15 @@ function prepareCraft(n){
    [[55,161],[100,191],[101,160],[56,192]],
    [[53,191],[92,212],[63,209],[109,204]]
   ][guest]
-  patches=[0,1].map(k=>{
+  patches=(job.kind==="wet"||job.kind==="toe"?[0]:[0,1]).map(k=>{
    const [x,y]=spots[(k+visit)%spots.length]
    return {x,y,size:0,left:0}
   })
  }
  if(n===6){
   const h=clips.length/2
-  thickWall=new Set([1+visit%(h-1),h+(visit+1)%(h-1)])
+  thickWall=new Set(job.kind==='side'?[1,3,5].map(i=>job.right?clips.length-1-i:i):
+   job.kind==='rim'?[h-1]:[1+visit%(h-1),h+(visit+1)%(h-1)])
  }
  if(n===8||n===1)bends=[]
  if(n===9){gaps=bends.slice();fitStamp=false;fitScore=0}
@@ -880,9 +895,9 @@ function task(){
  if(badge.hidden)return
  let extra=stage===8?' '+fine+'/2':[1,7].includes(stage)?' · '+moves+'회':''
  let earned=marks[stage-1]
- let streak=0;for(let i=stage-1;i>=0&&marks[i];i--)streak++
+ let streak=0;for(let i=route.indexOf(stage);i>=0&&marks[route[i]-1];i--)streak++
  const feedback=['','손을 떼지 말고 길게 쓸어요','도구를 고르기 전 모양을 봐요','화살표 방향으로 당겨요','꿀빛이 보이면 멈춰요','한 획으로 점을 이어요','한쪽 끝부터 차례대로','긴 동작으로 이어 갈아요','원 한가운데를 노려요','점선 가운데에서 손을 떼요','좌우를 번갈아 박아요']
- let s=done?(earned&&streak>1?streak+'단계 연속 · 도장 '+marks.filter(Boolean).length+'개':earned?'도장 획득  '+marks.filter(Boolean).length+' / 10':'↺ '+feedback[stage]) :(stage===7&&guest===2?'줄질 6번 안에 끝내기':goals[stage])+extra
+ let s=done?(earned&&streak>1?streak+'단계 연속 · 도장 '+marks.filter(Boolean).length+'개':earned?'도장 획득  '+marks.filter(Boolean).length+' / '+route.length:'↺ '+feedback[stage]) :(stage===7&&guest===2?'줄질 6번 안에 끝내기':goals[stage])+extra
  if(badge.textContent!==s){badge.textContent=s;badge.className=done?(earned?'won':'missed'):''}
 }
 function guideOrder(list,t){
@@ -915,36 +930,93 @@ function saveRanch(){
  try{localStorage.setItem('minihoof.ranch.1',JSON.stringify({book,guest,metal}))}catch{stored=false}
 }
 function current(){return herd[guest]}
-function stampList(){return current().missions.map(i=>i+'단계').join(' · ')}
+const complete=[1,2,3,4,5,6,7,8,9,10]
+const requests=[
+ [
+  ['바싹 마른 흙과 낡은 편자',complete,'dry'],
+  ['젖은 진흙 아래 박힌 돌',[1,2,4,5],'wet'],
+  ['굳은 흙과 두꺼운 발굽 벽',[1,2,4,5,6,7],'hard']
+ ],[
+  ['한쪽만 길어진 발굽 벽',[1,2,4,5,6,7],'side'],
+  ['잔돌이 박힌 낡은 편자',complete,'stones'],
+  ['갈라진 벽과 거친 테두리',[1,2,6,7],'rim']
+ ],[
+  ['앞코에 엉긴 흙과 깊은 홈',[1,2,4,5],'toe'],
+  ['한쪽이 들뜬 편자',[1,2,3,8,9,10],'loose'],
+  ['부러진 못이 남은 편자',complete,'nail']
+ ]]
+let job,route=complete,extended=false,extraRocks=[],stub=-1
+function requestFor(i){
+ const visit=book[i].visits
+ const [title,steps,kind]=requests[i][visit%3]
+ return {title,steps,kind,visit,right:Math.floor(visit/3)%2===1}
+}
+function plan(){
+ job=requestFor(guest)
+ route=extended?complete:job.steps
+}
+function routeName(steps){
+ return (steps.length===10?'전체':steps.length===4?'가벼운':'일반')+' 손질 · '+steps.length+'단계'
+}
+function nextGuest(){
+ const others=[(guest+1)%3,(guest+2)%3]
+ return others.sort((a,b)=>book[a].visits-book[b].visits)[0]
+}
+function pickGuest(i){
+ extended=false;guest=i;startStage(-1);start-=1200
+}
 function selection(){
  const h=current(),r=book[guest]
- return '<div class="ticket"><b>'+h.name+'</b><small>'+h.tag+'</small><strong>'+h.reward+' 편자  ·  '+stampList()+'</strong><small>세 단계의 도장을 한 판에 모아요</small></div>'+
- '<button class="prev" aria-label="이전 말">‹</button><button class="next" aria-label="다음 말">›</button>'+
- '<div class="record">'+(r.visits?'최고 '+r.stars+'점　도장 '+r.seals+'개':'첫 방문')+'　'+(r.won?h.reward+' 편자 획득':'')+'</div>'+
+ const available=h.missions.every(n=>route.includes(n))
+ const details=!r.won&&available?h.reward+' 편자 · '+h.missions.map(n=>route.indexOf(n)+1).join('·')+'단계 도장':
+  route.length===10?'최고 '+r.stars+'점 · 도장 '+r.seals+'개':route.slice(2).map(n=>names[n]).join(' · ')
+ const title=job.kind==='side'?(job.right?'오른쪽':'왼쪽')+'만 길어진 발굽 벽':job.title
+ return '<div class="ticket"><b>'+h.name+'</b><small>'+title+'</small><strong>'+routeName(route)+'</strong><small>'+details+'</small></div>'+
+ (job.steps.length<10?'<button class="extend">'+(extended?'추천 손질로':'전체 10단계로')+'</button>':'')+
+ '<div class="waiting" aria-label="대기 중인 손님">'+herd.map((horse,i)=>{
+  const steps=i===guest?route:requestFor(i).steps
+  return '<button data-guest="'+i+'" aria-pressed="'+(i===guest)+'"><canvas width="49" height="58" aria-hidden="true"></canvas><span>'+horse.name+'<small>'+steps.length+'단계</small></span></button>'
+ }).join('')+'</div>'+
  '<button class="swap" aria-label="편자 바꾸기">'+bootIcon(metal,true)+'　'+(metal<0?'은빛':herd[metal].reward)+'　›</button>'
 }
 function selectButtons(){
- for(const [css,step] of [['.prev',2],['.next',1]])$(css).onclick=()=>{guest=(guest+step)%3;startStage(-1);start-=1350}
+ panel.querySelectorAll('[data-guest] canvas').forEach((face,i)=>{
+  paintFoal(0,0,0,0,false,-.37,true,0,i)
+  face.getContext('2d').drawImage(mount,30,24,49,58,0,0,49,58)
+ })
+ for(const b of panel.querySelectorAll('[data-guest]'))b.onclick=()=>{if(+b.dataset.guest!==guest)pickGuest(+b.dataset.guest)}
+ const more=$('.extend')
+ if(more)more.onclick=()=>{extended=!extended;startStage(-1);start-=1800}
  $('.swap').onclick=shelf
 }
 function summary(){
- const h=current(),r=book[guest],stars=scores.reduce((a,b)=>a+b,0),seals=marks.filter(Boolean).length
- const missing=h.missions.filter(i=>!marks[i-1])
+ const h=current(),r=book[guest],total=route.length*3
+ const stars=route.reduce((sum,n)=>sum+scores[n-1],0),seals=route.filter(n=>marks[n-1]).length
+ const missing=h.missions.filter(n=>!marks[n-1])
  const unlock=!r.won&&!missing.length
- const best=r.visits&&stars>r.stars
- r.visits++;r.stars=Math.max(stars,r.stars);r.seals=Math.max(seals,r.seals)
+ const full=route.length===10
+ r.bestByLength??={}
+ const previous=full?r.stars:r.bestByLength[route.length]||0
+ const best=previous>0&&stars>previous
+ r.visits++
+ if(full){r.stars=Math.max(stars,r.stars);r.seals=Math.max(seals,r.seals)}
+ else r.bestByLength[route.length]=Math.max(previous,stars)
  if(unlock){r.won=true;metal=guest}
  saveRanch()
- const headline=stars===30?'완벽한 손질':best?'새로운 최고 기록':'손질 완료'
- return '<article><b>'+h.name+' · '+headline+'</b><strong>'+stars+' / 30</strong><small>'+(best?'새 기록':'최고 '+r.stars+'점')+'　도장 '+seals+' / 10</small>'+
+ const headline=stars===total?'완벽한 손질':best?'새로운 최고 기록':'손질 완료'
+ const next=nextGuest(),up=requestFor(next)
+ const note=!stored?'기록을 저장할 수 없어요':unlock?h.reward+' 편자 획득 · 자동 장착':r.won?h.reward+' 편자 · '+r.visits+'번째 방문':h.missions.every(n=>route.includes(n))?'다음 도전　'+missing.map(n=>route.indexOf(n)+1).join(' · ')+'단계':'전체 손질에서 '+h.reward+' 편자에 도전해요'
+ return '<article><b>'+h.name+' · '+headline+'</b><strong>'+stars+' / '+total+'</strong><small>'+route.length+'단계 최고 '+Math.max(previous,stars)+'점　도장 '+seals+' / '+route.length+'</small>'+
  '<small class="coach">단계를 눌러 연습해요 · 기록 유지</small>'+
- scores.map((v,i)=>'<button data-lesson="'+(i+1)+'" class="'+(h.missions.includes(i+1)?'commission':'')+'"><i class="'+(marks[i]?'ink':'')+'">'+(marks[i]?'◆':'◇')+'</i>'+names[i+1]+'<span>'+'★'.repeat(v)+'☆'.repeat(3-v)+'</span> ›</button>').join('')+
- '<footer>'+(unlock?bootIcon(guest,true):'')+(!stored?'이 브라우저에서 기록 저장 불가':unlock?h.reward+' 편자 획득 · 자동 장착':r.won?h.reward+' 편자 · '+r.visits+'번째 방문':'다음 도전　'+missing.join(' · ')+'단계')+'</footer></article>'
+ route.map(n=>'<button data-lesson="'+n+'" class="'+(eligible()&&h.missions.includes(n)?'commission':'')+'"><i class="'+(marks[n-1]?'ink':'')+'">'+(marks[n-1]?'◆':'◇')+'</i>'+names[n]+'<span>'+'★'.repeat(scores[n-1])+'☆'.repeat(3-scores[n-1])+'</span> ›</button>').join('')+
+ '<footer>'+(unlock?bootIcon(guest,true):'')+note+'</footer></article>'+
+ '<button class="upnext">다음 손님　'+herd[next].name+' · '+up.steps.length+'단계　›<small>'+up.title+'</small></button>'
 }
+function eligible(){return current().missions.every(n=>route.includes(n))}
 function missionUI(){
  let h=current()
  if(stage<1||stage>10)return
- let pin=h.missions.includes(stage)
+ let pin=eligible()&&h.missions.includes(stage)
  $('#task').classList.toggle('request',pin)
  $('#task').dataset.owner=pin?h.name+'의 부탁':'도전'
 }
@@ -974,7 +1046,9 @@ const special={
 }
 let crust=[],extract=false,hookPull=0,rail=[],mate=-1,pairTime=0,pairIndex=-1
 function resetSpecial(){
- crust=special.clods.map(([x,y])=>({x,y,dir:0,broken:false}))
+ extraRocks=job.kind==='stones'?[[65,201],[99,153]]:[]
+ stub=job.kind==='nail'?(job.right?6:1):-1
+ crust=(job.kind==='wet'?[]:job.kind==='hard'?[[66,149],[88,194]]:special.clods).map(([x,y])=>({x,y,dir:0,broken:false}))
  extract=false;hookPull=pairTime=0;mate=pairIndex=-1
  rail=special.rim.map(()=>false)
 }
@@ -991,11 +1065,16 @@ function customText(long=false){
  if(!long&&stage===3&&!phase)return '못 끝을 하나씩 톡톡'
  if(long&&stage===3&&!phase)return '못을 톡톡 펴요. 고르게 두드리면 맑게 울려요'
  if(long&&stage===10&&!phase&&guest!==2)return '왼쪽과 오른쪽 못을 번갈아 톡톡 두드려요'
- if(stage===1&&!moves&&!long)return '진흙 덩어리부터 쓱쓱'
+ if(stage===1&&job.kind==='wet')return '젖은 흙을 넓게 쓸어요'
+ if(stage===2&&extract&&guest===1)return '돌을 왼쪽으로 당겨요'
+ if(stage===3&&!phase&&stub>=0&&!hit[stub])return long?'금빛 못을 위로 뽑고 남은 못은 톡톡 펴요':'금빛 못은 위로 쏙'
+ if(stage===1&&!guest&&!moves&&!long)return '진흙 덩어리부터 쓱쓱'
  if(stage===4&&hardSpot())return long?'짙은 곳은 길게 왕복해요. 꿀빛에서 멈춰요':'짙은 곳은 왕복으로 쓱쓱'
  if(stage===6&&thickWall.size)return long?'한쪽 끝부터 잘라요. 두 줄은 잠시 꾹 눌러요':'두 줄은 잠시 꾹'
  if(stage===9&&phase)return long?'모루에서 덜 펴진 부분이에요. 주황 점을 두드려 밀착시켜요':parts[gaps[0]]+' 뜬 곳을 톡'
  if(stage===8&&guest===0&&phase)return '앞코 · 왼쪽 · 오른쪽  '+turn+'/3'
+ if(stage===1&&job.kind==='rim')return '아래쪽 진흙을 쓸어요'
+ if(stage===1&&job.kind==='side')return job.right?'오른쪽 흙을 위아래로':'왼쪽 흙을 위아래로'
  if(stage===1&&guest&&mud.length>6)return guest===1?'양옆의 흙을 위아래로 쓱':'앞코에 뭉친 흙을 쓸어요'
  if(stage===2&&remedy)return guest===1?'금을 따라 위아래로 쓸어요':'물방울 아래 홈을 톡'
  if(stage===3&&phase)return ['집게를 아래로 당겨요','집게를 왼쪽 아래로','집게를 오른쪽 아래로'][guest]
@@ -1061,6 +1140,10 @@ function pullRock(x,y,initial){
  if(Math.abs(x-drag.x)>1)rubSound("grit",x,clock(),.54)
  hookPull=Math.max(0,Math.min(special.hookTravel,Math.round(drag.x-x)))
  if(hookPull<special.hookTravel)return
+ if(extraRocks.length){
+  burst(a-24,b,P,9);sound('stone',a-24);down=false;hookPull=0
+  issues[0]=[...extraRocks.shift(),'돌 조각'];say('남은 돌도 왼쪽으로 쏙',650);return
+ }
  hit[0]=1;extract=false;down=false;active=-1;knife=[86,221]
  burst(a-24,b,P,10);sound('stone',a-24);say('돌이 쏙 빠졌어요',800)
  if(hit.filter(Boolean).length===3)finish()
@@ -1072,7 +1155,7 @@ function nextClip(){
 }
 function slideClip(x,y,t,initial){
  let index=nearest(clips,x,y,12)
- if(index<0){if(initial&&clips.every(([a,b])=>dist(x,y,a,b)>16))miss('튀어나온 곳에서 시작해요');return}
+ if(index<0){if(initial&&clips.every(([a,b])=>dist(x,y,a,b)>(job.kind==='wet'?21:16)))miss('튀어나온 곳에서 시작해요');return}
  if(!initial&&Math.abs(index-drag.clip)!==1&&drag.clip!=null)return
  if(drag.clip!=null&&dist(x,y,...clips[index])>8)return
  if(splitWall(index))return
@@ -1153,6 +1236,7 @@ function endPractice(){
  training=null;startStage(11)
 }
 function startStage(n){
+ if(n===-1||!job)plan()
  fadeTouch();resetPulse()
 
  if(n>=1&&n<=10)startSong()
@@ -1161,6 +1245,7 @@ function startStage(n){
  if(!training&&(n===1||n===-1))report=''
 
 shape()
+if(n<=3&&job.kind==='loose')nails=job.right?nails.slice(0,-2):nails.slice(2)
 resetSpecial()
 prepareCraft(n)
 moves=fine=pullDrift=0;order=[]
@@ -1172,7 +1257,7 @@ if(n>0&&n<=10)marks[n-1]=false
 if(path[0][0]>78)path.reverse()
 wear.fill(0);last=impact=heatTime=0;snapped=false;speed=0
 stage=n;start=cycle=clock();done=down=help=false;tip.hidden=tools.hidden=true;again.style.display='none';score=errors=phase=turn=heat=shift=sx=flash=until=lock=0;sy=n==9?[38,27,20][guest]:0;guide=1;hit=[];particles=[];active=-1;knife=[91,207];seen.clear();drag=null
-panel.innerHTML='';status('');$('#num').textContent=String(n).padStart(2,'0')+' / 10';$('h1').textContent=names[n]||''
+panel.innerHTML='';status('');$('#num').textContent=String(route.indexOf(n)+1).padStart(2,'0')+' / '+String(route.length).padStart(2,'0');$('h1').textContent=names[n]||''
 for(let e of document.querySelectorAll('main>button:not(#again),h1,#num,output'))e.hidden=n<1||n>10
 if(n==1){carrots=3;angry=0;scores=[]}
 if(n>0&&n<=10){
@@ -1182,8 +1267,8 @@ if(training){
  $('.leave').onclick=endPractice
 }
 if(n==9)sx=current().offset
-g.putImageData(bg,0,0);depth.fill(0);total=clean=pink=0;hoof();base=g.getImageData(0,0,156,312);if(n>=5)smooth()
-if(n==1){mud=[];for(let y=121;y<=233;y+=8)for(let x=23;x<138;x+=8)if(radius(x,y)<.91&&(!guest||rough(x,y)))mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
+g.putImageData(bg,0,0);depth.fill(0);total=clean=pink=0;hoof();base=g.getImageData(0,0,156,312);if(n>=5||!route.includes(4))smooth()
+if(n==1){mud=[];for(let y=121;y<=233;y+=8)for(let x=23;x<138;x+=8)if(radius(x,y)<.91&&(!guest||rough(x,y))&&(job.kind!=='wet'||y>158+12*Math.sin(x/16))&&(job.kind!=='side'||(job.right?x>78:x<78))&&(job.kind!=='rim'||y>170))mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
 c.ariaLabel=names[n]+' · '+(customText(true)||hints[n])
 }else{
 let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3><div class="countin"><b>사각사각, 톡톡</b><small>작은 발굽에 새 편자를 달아 주세요</small></div>':n==-1?selection():n==11?report:''
@@ -1191,6 +1276,7 @@ panel.innerHTML=title+'<button class="primary">'+(n==0?'말 만나기':n==-1?'�
 let b=$('#panel .primary')
 if(n==-1)selectButtons()
 if(n===11){
+ $('.upnext').onclick=()=>pickGuest(nextGuest())
  c.ariaLabel=current().name+' 손질 결과'
  for(const row of panel.querySelectorAll('[data-lesson]'))row.onclick=()=>practice(Number(row.dataset.lesson))
  panel.insertAdjacentHTML('beforeend','<button id="replay">질주 다시 보기</button>')
@@ -1204,11 +1290,11 @@ if(n===12){
  label()
  s.onclick=()=>{muted=!!(ac?.state==='running'&&!muted);audio();setVolume();label();if(!muted)ac?.resume().then(label).catch(()=>{})}
 }
-b.onclick=()=>{audio();startStage(n==0?-1:n==-1?1:n===12&&report?11:-1)}
+b.onclick=()=>{audio();if(n===11||n===0)extended=false;startStage(n==0?-1:n==-1?1:n===12&&report?11:-1)}
 }}
 function finish(v=errors==0?3:errors<=2?2:1){
 
-marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=tools.hidden=true;lock=0;angry=0;status('');finishedAt=clock();again.textContent=training?'결과로 돌아가기':stage==10?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750}
+marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=tools.hidden=true;lock=0;angry=0;status('');finishedAt=clock();again.textContent=training?'결과로 돌아가기':stage===route.at(-1)?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750}
 function shoe(dx=0,dy=0,tone=steel,ghost=false){
 if(stage>=9&&tone===steel&&metal>=0)tone=herd[metal].color
 for(let k of [6,5,3])for(let j=-46;j<=46;j++){
@@ -1250,20 +1336,32 @@ function work(t){
 let [x,y]=knife,kick=rebound(t)
 if(kick&&[3,6,10].includes(stage)){x=contact[0];y=contact[1]}
 if(stage===6&&kick)y-=Math.round(4*pulse.glow*Math.sin(Math.PI*kick))
-if(stage==3||stage==10)y-=Math.round((7+pulse.glow*4)*(1-kick))
+if((stage==3||stage==10)&&!drag?.stub)y-=Math.round((7+pulse.glow*4)*(1-kick))
 if(!down&&!kick&&[3,6,10].includes(stage)){x=119;y=238}
-if(stage<=3&&!done||stage<3){
+if(route.includes(3)&&(stage<=3&&!done||stage<3)){
+g.save()
+if(job.kind==='loose'){
+ const anchor=job.right?40:116
+ g.translate(anchor,170);g.rotate((job.right?1:-1)*.085);g.translate(-anchor,-170)
+}
 shoe(pullX(),stage==3?shift:0,'#b76c41')
+g.restore()
 nails.forEach(([a,b],i)=>{if(stage==3&&(phase||hit[i]))return
-box(a-2,b-2,5,5,steel);if(stage==3){target(a,b);line(a,b,a+3,b-6,W,2)}})}
+box(a-2,b-2,5,5,steel);if(stage==3){
+ if(i===stub){const rise=down&&drag?.stub?Math.min(12,Math.max(0,drag.y-y)):0
+ line(a,b,a,b-16,mint,2);line(a-4,b-12,a,b-16,mint);line(a+4,b-12,a,b-16,mint)
+ box(a-3,b-4-rise,7,6,K);box(a-2,b-3-rise,5,4,G)}
+ else{target(a,b);line(a,b,a+3,b-6,W,2)}
+}})}
 switch(stage){
 case 1:
-for(let [a,b,r] of mud){oval(a,b,r,r,guest===2?'#4b3031':'#654035');oval(a,b-1,r-1,r-2,['#835035','#aa7953','#805544'][guest]);box(a-3,b-3,3,1,'#b87a48')}
+for(let [a,b,r] of mud){oval(a,b,r,r,guest===2?'#4b3031':'#654035');oval(a,b-1,r-1,r-2,job.kind==='wet'?'#563933':['#835035','#aa7953','#805544'][guest]);box(a-3,b-3,3,1,'#b87a48')}
 if(guest===0)showCrust()
 if(!done&&mud.length<=6)for(const [a,b] of mud)target(a,b,mint)
 if(!done){let lean=down&&!quiet.matches?Math.round(drag.v*(2+speed*4)):0;for(let i=-12;i<13;i+=2)line(x+i,y-6,x+i-lean,y+3,G);box(x-14,y-12,29,9,K);box(x-13,y-11,27,7,B);box(x-11,y-10,22,2,P)}
 break
 case 2:
+for(const [a,b] of extraRocks){oval(a,b,5,4,K);oval(a,b-1,4,3,steel);box(a-2,b-3,3,1,W)}
 issues.forEach(([a,b],i)=>{if(hit[i])return
 if(i==0&&extract)return
 if(i==0)poly(steel,[a-7,b+1,a-5,b-5,a+1,b-7,a+6,b-3,a+4,b+5,a-2,b+6])
@@ -1283,7 +1381,7 @@ line(x+12,y+12,x+26,y+28,K,6);line(x+13,y+13,x+27,y+29,B,4)
 g.save();g.beginPath();g.arc(x,y,17,0,7);g.clip();g.imageSmoothingEnabled=false;g.drawImage(c,x-11,y-11,22,22,x-17,y-17,34,34);g.restore()
 for(let j=0;j<120;j++)box(x+17*Math.sin(j*.053),y+17*Math.cos(j*.053),2,2,G)}
 break
-case 3:if(!done){if(phase){g.save();g.translate(pullX(),0);for(let s of [-1,1]){line(77+s*9,224+shift,77-s*8,260+shift,K,4);line(77+s*9,224+shift,77-s*8,260+shift,steel,2)}g.restore();if(!down){let k=feet[guest].pull,u=78+Math.round(k*28);line(78,226,u,254,mint,2);for(let d of [-4,4])line(u,254,u+d-6*k,248-d*k,mint,2)}}else hammer(x,y)}break
+case 3:if(!done){if(phase){g.save();g.translate(pullX(),0);for(let s of [-1,1]){line(77+s*9,224+shift,77-s*8,260+shift,K,4);line(77+s*9,224+shift,77-s*8,260+shift,steel,2)}g.restore();if(!down){let k=feet[guest].pull,u=78+Math.round(k*28);line(78,226,u,254,mint,2);for(let d of [-4,4])line(u,254,u+d-6*k,248-d*k,mint,2)}}else if(!down||!drag?.stub)hammer(x,y)}break
 case 4:case 5:
 if(stage==5)path.forEach(([a,b],i)=>{if(i>=turn)box(a-1,b-1,3,3,i==turn||(!turn&&i==16)?mint:W)
 else box(a-1,b-1,3,3,'#ce8558')
@@ -1338,7 +1436,16 @@ box(0,138,156,4,D);box(0,138,156,2,P)
 for(let x of [0,142]){box(x,0,14,244,K);box(x+1,0,12,241,'#975138');box(x+3,0,2,241,P)}
 box(0,0,156,12,K);box(0,1,156,9,B)
 for(let y=224;y<312;y+=15){box(0,y,156,15,'#834539');box(0,y,156,13,'#bd784e');box(0,y,156,1,P);for(let i=0;i<7;i++)box((y*i*5)%156,y+6,9,1,'#a85f41')}
-if(stage==11||panel.classList.contains('case'))return
+if(stage===11){
+ if(route.length<10){
+  const z=route.length===4?.94:.59
+  oval(78,221,Math.round(33*z),4,'#684131')
+  paintFoal(0,quiet.matches?0:t,0,0,true,-.35,false,0,nextGuest())
+  g.drawImage(mount,Math.round(78-56*z),Math.round(220-86*z),Math.round(112*z),Math.round(108*z))
+ }
+ return
+}
+if(panel.classList.contains('case'))return
 let moving=stage===-1&&d<1450
 let x=stage===-1?78-125*Math.max(0,1-d/1450)**1.25:78
 oval(x,217,42,8,'#854831')
@@ -1372,6 +1479,7 @@ if(guest===1&&(stage===6||stage===7)){
  const j=Math.min(list.length-1,Math.max(0,i+dir))
  if(list[i])point=[list[i][0]*(1-p)+list[j][0]*p,list[i][1]*(1-p)+list[j][1]*p+(stage===7?5:0)]
 }
+if(stage===3&&!phase&&stub>=0&&!hit[stub])point=[nails[stub][0],nails[stub][1]-p*17]
 if(stage===8&&phase)point=die()
 if(stage===9&&phase)point=highPoint(gaps[0])
 if(guest===2&&stage===10&&!phase&&mate>=0)point=nails[mate]
@@ -1451,8 +1559,8 @@ let dx=x-drag.x,dy=y-drag.y
 switch(stage){
 case 1:{
 if(!guest)loosen(x,y,t)
-let before=mud.length;mud=mud.filter(([a,b])=>dist(x,y,a,b)>16)
-if(before!=mud.length){burst(x,y,'#75432b',Math.min(5,before-mud.length+1));rubSound('brush',x,t)}
+let before=mud.length;mud=mud.filter(([a,b])=>dist(x,y,a,b)>(job.kind==='wet'?21:16))
+if(before!=mud.length){burst(x,y,job.kind==='wet'?'#533c39':'#75432b',Math.min(5,before-mud.length+1));rubSound(job.kind==='wet'?'wood':'brush',x,t)}
 if(before===mud.length&&radius(x,y)<1.05&&!tapDown&&speed>.05)rubSound('brush',x,t,.38)
 if(before!==mud.length||radius(x,y)<1.14)drag.brushed=true
 if(mud.length&&mud.length<=3) say('남은 흙을 쓸어 내요',500)
@@ -1461,10 +1569,18 @@ break}
 case 2:
 if(remedy){treat(x,y);break}
 if(extract){pullRock(x,y,tapDown);break}
-if(active<0){let i=nearest(issues,x,y,16)
+if(active<0){
+ const rock=extraRocks.findIndex(([a,b])=>dist(x,y,a,b)<12)
+ if(rock>=0){const old=issues[0].slice(0,2);issues[0]=[...extraRocks[rock],'돌 조각'];extraRocks[rock]=old}
+ let i=nearest(issues,x,y,16)
 if(i>=0){rememberTouch();active=i;sound('pick');down=false;tools.hidden=false;tip.hidden=false;tip.textContent=issues[i][2]+' · 알맞은 도구 선택';until=0;status('')}}
 break
-case 3:if(!phase){if(tapDown){tap(nails,x,y);down=false}}
+case 3:if(!phase){
+ if(stub>=0&&!hit[stub]&&tapDown&&nearest(nails,x,y,14)===stub)drag.stub=true
+ if(drag.stub){
+  if(dy<=-13){tap(nails,...nails[stub]);down=false;sound('release',x)}
+ }else if(tapDown){tap(nails,x,y);down=false}
+}
 else if(drag.y>=186&&Math.abs(drag.x-78)<55){const next=Math.max(0,Math.round(dy*.85));if(next>shift)rubSound('wood',x,t);shift=next;pullDrift=Math.max(pullDrift,Math.abs(dx-dy*feet[guest].pull));if(shift>=22&&Math.abs(dx-dy*feet[guest].pull)<=15){fadeTouch();sound('release',x);burst(x,y,B);finish()}}
 else if(tapDown)miss('아래쪽 집게를 잡아요')
 break
@@ -1551,6 +1667,7 @@ move(e);down=false
 if(done)return
 if(stage===1&&!drag.brushed){errors++;say("발굽 위로 쓸어 주세요",650)}
 if(extract)hookPull=0
+if(stage===3&&drag.stub&&!hit[stub])say('금빛 못을 위로 끌어 뽑아요')
 if(stage==3&&phase&&shift>0){shift=0;say('화살표를 따라 당겨요')}
 if(stage==8&&!phase)heatTime=clock()
 if(stage==10&&phase&&drag.nail>=0)say('못 끝을 조금 더 위로 밀어요');if(stage==9&&drag.grab){if(snapped){sx=sy=0;fitStamp=moves===1&&drag.gap<=rules.fit;fitScore=drag.gap<=9?3:drag.gap<=14?2:1
@@ -1567,7 +1684,7 @@ audio()
 if(guest&&i===guest&&active===i){
  remedy=true;active=-1;tools.hidden=tip.hidden=true;until=0;sound('pick');return
 }
-if(!guest&&active===0&&i===0){
+if((!guest||job.kind==='stones')&&active===0&&i===0){
  extract=true;active=-1;tools.hidden=tip.hidden=true;until=0;sound('pick');return
 }
 if(i==active){knife=[86,221];hit[i]=1;burst(...issues[i].slice(0,2),mint);sound(['stone','rasp','drop'][i],issues[i][0]);active=-1;tools.hidden=tip.hidden=true;say(['돌을 뺐어요','갈라진 곳을 다듬었어요','홈을 소독했어요'][i],800);if(hit.filter(Boolean).length==3)finish()}
@@ -1593,7 +1710,8 @@ $('#undo').onclick=e=>{if(!e.detail)retryStage()}
 function advance(){
  if(!done)return
  if(training){endPractice();return}
- if(stage!==10){startStage(stage+1);return}
+ const next=route[route.indexOf(stage)+1]
+ if(next){startStage(next);return}
  audio();report=summary();first=false
  try{localStorage.miniFull='1'}catch{}
  startStage(12)
