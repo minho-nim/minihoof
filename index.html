@@ -14,12 +14,10 @@
 #tools{position:absolute;bottom:3%;left:15%;width:70%;height:7%;display:flex;gap:1cqw}
 #tools button{position:static;width:33%;height:100%;font-size:4cqw}
 #again{background:#392432;border:2px solid #ffdea0}
-#tip{top:25%;font-size:3.6cqw;padding:2%}
+#tip{top:auto;bottom:11%;left:10%;width:80%;font-size:3.7cqw;padding:1.4cqw 2cqw}
+main:has(#tip:not([hidden])) output{visibility:hidden}
+#tip:not([hidden]):has(+ #tools[hidden]){bottom:3%;width:69%;left:15.5%;font-size:3.5cqw;background:none;color:#fff4ce;text-shadow:0 2px #673d34;border:none;box-shadow:none;padding:0;line-height:1.4;min-height:7%;display:grid;align-content:center}
 h1{font-size:5.4cqw}
-#task{position:absolute;top:26%;left:9%;width:82%;line-height:1.5;padding:1cqw 0;text-align:center;pointer-events:none;color:#fff0c2;background:#263f40;font:bold 3.8cqw/1.5 sans-serif;border-bottom:2px solid #162734}
-#task:before{content:'◇ ';color:#98efcb}
-#task.won{background:#ffdb80;color:#392432}
-#task.won:before{content:'◆ ';color:#943921}
 #panel .ticket,#panel .record{position:absolute;background:#fff1cc;border:3px solid #392432;left:9%;width:82%;padding:2cqw;top:6%;font-size:4cqw;font-weight:bold}
 #panel .ticket b{font-size:6.6cqw}
 #panel small,#panel .ticket strong,#panel article strong{display:block}
@@ -36,11 +34,6 @@ h1{font-size:5.4cqw}
 #panel article .ink{color:#187269}
 #panel article span{margin-left:auto}
 #panel footer{margin-top:2cqw;border-top:2px solid #c99462;padding-top:2cqw;font-size:4cqw;font-weight:bold;color:#784333}
-#task:before{content:attr(data-owner) '　';color:#98efcb}
-#task.request{border-bottom-color:#ffce63}
-#task.request:before{color:#ffda87}
-#task.won:before{content:'◆ ';color:#943921}
-#task.missed:before{content:'◇ '}
 #panel.case article{top:11%;padding:5%}
 .rack{display:grid;grid-template-columns:1fr 1fr;gap:3cqw;margin:4cqw 0}
 #panel .rack button{position:static;width:100%;height:auto;padding:3cqw 0 4cqw;display:grid;justify-items:center}
@@ -49,7 +42,6 @@ h1{font-size:5.4cqw}
 #panel svg{width:15cqw;height:15cqw;vertical-align:middle}
 #panel footer svg{width:8cqw;height:8cqw;margin-right:2cqw}
 #panel .swap svg{width:7cqw;height:7cqw}
-#task.missed:before{color:#ffc487}
 #panel.runout button{font:700 3.7cqw sans-serif;color:#fff7ce;background:#293b40dc;box-shadow:none;border:0;top:3%;height:6.5%;width:33%;left:auto;right:4%}
 #panel.runout #runSound{right:auto;left:4%;width:26%}
 #panel.results article{top:3%;border-color:#492737;box-shadow:0 1.5cqw #64383a,inset 0 0 0 1cqw #f7cc86;padding:3.5% 5%}
@@ -86,7 +78,7 @@ h1{font-size:5.4cqw}
 #panel.results .upnext small{color:#aaecd0;font-size:3.5cqw}
 #panel.results button[data-lesson]{height:8.55cqw}
 </style>
-<main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><div id=tools hidden><button>갈고리</button><button>줄</button><button>소독약</button></div><div id=task hidden></div><section id=panel></section></main><script>
+<main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><div id=tools hidden><button>갈고리</button><button>줄</button><button>소독약</button></div><section id=panel></section></main><script>
 let $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),K='#392432',W='#fff1c5',B='#b85732',D='#803833',P='#e89762',G='#ffc452',R=Math.random;
 function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)}
 function line(x,y,X,Y,col,w=1){let n=Math.max(Math.abs(X-x),Math.abs(Y-y),1);for(let i=0;i<=n;i++)box(x+(X-x)*i/n,y+(Y-y)*i/n,w,w,col)}
@@ -96,7 +88,6 @@ z.sort((a,b)=>a-b);for(let k=0;k<z.length;k+=2)box(z[k],y,z[k+1]-z[k]+1,1,col)}
 if(edge)for(let i=0;i<v.length;i+=2)line(v[i],v[i+1],v[(i+2)%v.length],v[(i+3)%v.length],edge)}
 function icon(x,y,a,p){a.forEach((r,j)=>[...r].forEach((s,i)=>{if(p[s])box(x+i,y+j,1,1,p[s])}))}
 function key(x,y){box(x-8,y-6,17,15,K);box(x-6,y-8,13,19,K);box(x-7,y-5,15,12,W);box(x-5,y-7,11,16,W);box(x-5,y+7,11,2,P)}
-function star(x,y,f){icon(x-5,y-5,['.....k.....','....kgk....','....kgk....','kkkkgggkkkk','kgggggggggk','.kgggggggk.','..kgggggk..','..kgggggk..','.kgggkgggk.','.kgkk.kkgk.','.kk.....kk.'],{k:K,g:f?G:'#fff3cd'})}
 function scenery(){
 box(0,0,156,312,'#8dd6df')
 for(let [x,y] of [[10,12],[105,7],[145,26],[42,34]]){oval(x,y,17,3,W);oval(x+5,y-3,7,5,W);oval(x-5,y-2,5,4,W)}
@@ -268,7 +259,7 @@ function horse(x,y,z,t,run,dirty,yaw=0,step=0,pace=0,look=0){
  const w=Math.round(112*z),h=Math.round(108*z)
  g.drawImage(mount,Math.round(x-w*.5),Math.round(y-86*h/108),w,h)
 }
-let training=null,report='',lastBeat=-1,tracks=[],dashPose=null,finishedAt=0
+let training=null,report='',lastBeat=-1,tracks=[],dashPose=null
 const feetOnGround=[0,.155,.365,.505]
 const bound=v=>Math.max(0,Math.min(1,v))
 function soft(v){v=bound(v);return v*v*(3-2*v)}
@@ -875,39 +866,24 @@ function burst(x,y,col,n=7){
 }
 // Optional craft goals. A stamp is recorded once per stage, with no speed bonus.
 const rules={
- brush:6,  // six broad strokes can cover the whole sole
  pull:12,  // tolerate a small sideways slip while pulling down
- rasp:5,   // one clean sweep per section
  center:12, // central contact radius
  fit:7     // half of the snap radius
 }
-let marks=[],moves=0,fine=0,order=[],pullDrift=0,goalLost=false
-const goals=['','솔질 '+rules.brush+'번 안에 끝내기','도구 세 번 모두 맞히기','화살표 따라 당기기','분홍빛 없이 긁기','V자 한 획으로 긋기','한쪽 끝부터 순서대로','줄질 '+rules.rasp+'번 안에 끝내기','정중앙 두 번 맞히기','한 번에 딱 맞추기','좌우 번갈아 못 박기']
-const brushLimit=()=>job.kind==='hard'?8:job.kind==='wet'?4:rules.brush
+let marks=[],moves=0,fine=0,order=[],pullDrift=0
 function succeeds(){
  switch(stage){
- case 1:return moves<=brushLimit()
+ case 1:return !errors
  case 2:return !errors
  case 3:return !errors&&pullDrift<=rules.pull
  case 4:return !pink
- case 5:return moves===1&&!errors
+ case 5:return !errors
  case 6:return !errors&&order.every((n,i)=>n===(order[0]===0?i:clips.length-i-1))
- case 7:return moves<=zones.length&&!errors
+ case 7:return !errors
  case 8:return fine>=2
  case 9:return fitStamp
  case 10:return !errors&&order.every((n,i)=>!i||Math.sign(nails[n][0]-78)!==Math.sign(nails[order[i-1]][0]-78))
  }
-}
-function task(){
- let badge=$('#task')
- badge.hidden=stage<1||stage>10||active>=0||!tip.hidden
- if(badge.hidden)return
- let extra=stage===8?' '+fine+'/2':[1,7].includes(stage)?' · '+moves+'회':''
- let earned=marks[stage-1]
- let streak=0;for(let i=route.indexOf(stage);i>=0&&marks[route[i]-1];i--)streak++
- const feedback=['','손을 떼지 말고 길게 쓸어요','도구를 고르기 전 모양을 봐요','화살표 방향으로 당겨요','꿀빛이 보이면 멈춰요','한 획으로 점을 이어요','한쪽 끝부터 차례대로','긴 동작으로 이어 갈아요','원 한가운데를 노려요','점선 가운데에서 손을 떼요','좌우를 번갈아 박아요']
- let s=done?(earned&&streak>1?streak+'단계 연속 · 도장 '+marks.filter(Boolean).length+'개':earned?'도장 획득  '+marks.filter(Boolean).length+' / '+route.length:'↺ '+feedback[stage]) :(stage===1?'솔질 '+brushLimit()+'번 안에 끝내기':stage===7&&guest===2?'줄질 6번 안에 끝내기':goals[stage])+extra
- if(badge.textContent!==s){badge.textContent=s;badge.className=done?(earned?'won':'missed'):''}
 }
 function guideOrder(list,t){
  if(done||errors||phase)return
@@ -975,10 +951,8 @@ function pickGuest(i){
  extended=false;guest=i;startStage(-1);start-=1200
 }
 function selection(){
- const h=current(),r=book[guest]
- const available=h.missions.every(n=>route.includes(n))
- const details=!r.won&&available?h.reward+' 편자 · '+h.missions.map(n=>route.indexOf(n)+1).join('·')+'단계 도장':
-  route.length===10?'최고 '+r.stars+'점 · 도장 '+r.seals+'개':route.slice(2).map(n=>names[n]).join(' · ')
+ const h=current()
+ const details=route.includes(3)?'새 편자를 달아 줘요':route.includes(7)?'발굽 가장자리를 매끈하게':'바닥과 V자 홈을 말끔하게'
  const title=job.kind==='side'?(job.right?'오른쪽':'왼쪽')+'만 길어진 발굽 벽':job.title
  return '<div class="ticket"><b>'+h.name+'</b><small>'+title+'</small><strong>'+routeName(route)+'</strong><small>'+details+'</small></div>'+
  (job.steps.length<10?'<button class="extend">'+(extended?'추천 손질로':'전체 10단계로')+'</button>':'')+
@@ -1014,21 +988,14 @@ function summary(){
  saveRanch()
  const headline=stars===total?'완벽한 손질':best?'새로운 최고 기록':'손질 완료'
  const next=nextGuest(),up=requestFor(next)
- const note=!stored?'기록을 저장할 수 없어요':unlock?h.reward+' 편자 획득 · 자동 장착':r.won?h.reward+' 편자 · '+r.visits+'번째 방문':h.missions.every(n=>route.includes(n))?'다음 도전　'+missing.map(n=>route.indexOf(n)+1).join(' · ')+'단계':'전체 손질에서 '+h.reward+' 편자에 도전해요'
- return '<article><b>'+h.name+' · '+headline+'</b><strong>'+stars+' / '+total+'</strong><small>'+route.length+'단계 최고 '+Math.max(previous,stars)+'점　도장 '+seals+' / '+route.length+'</small>'+
+ const note=!stored?'기록을 저장할 수 없어요':unlock?h.reward+' 편자 획득 · 자동 장착':r.won?h.reward+' 편자 · '+r.visits+'번째 방문':h.name+' · '+(r.visits===1?'첫 손질':r.visits+'번째 손질')
+ return '<article><b>'+h.name+' · '+headline+'</b><strong>'+stars+' / '+total+'</strong><small>'+route.length+'단계 최고 '+Math.max(previous,stars)+'점</small>'+
  '<small class="coach">단계를 눌러 연습해요 · 기록 유지</small>'+
  route.map(n=>'<button data-lesson="'+n+'" class="'+(eligible()&&h.missions.includes(n)?'commission':'')+'"><i class="'+(marks[n-1]?'ink':'')+'">'+(marks[n-1]?'◆':'◇')+'</i>'+names[n]+'<span>'+'★'.repeat(scores[n-1])+'☆'.repeat(3-scores[n-1])+'</span> ›</button>').join('')+
  '<footer>'+(unlock?bootIcon(guest,true):'')+note+'</footer></article>'+
  '<button class="upnext">다음 손님　'+herd[next].name+' · '+up.steps.length+'단계　›<small>'+up.title+'</small></button>'
 }
 function eligible(){return current().missions.every(n=>route.includes(n))}
-function missionUI(){
- let h=current()
- if(stage<1||stage>10)return
- let pin=eligible()&&h.missions.includes(stage)
- $('#task').classList.toggle('request',pin)
- $('#task').dataset.owner=pin?h.name+'의 부탁':'도전'
-}
 function bootIcon(i,open){
  const color=open?(i<0?steel:herd[i].color):'#ae9a85'
  const rows=['..kk....kk..','.kcck..kcck.','.kcwk..kwck.','kcck....kcck','kwck....kcwk','kcck....kcck','kwck....kcwk','kccck..kccck','.kwcckkccwk.','.kkccwwcckk.','...kcccck...','....kkkk....']
@@ -1038,8 +1005,8 @@ function shelf(){
  panel.className='case'
  panel.innerHTML='<article><b>편자 보관함　'+book.filter(r=>r.won).length+' / 3</b><div class="rack">'+[-1,0,1,2].map(i=>{
   let open=i<0||book[i].won
-  return '<button data-metal="'+i+'" '+(open?'':'disabled')+'>'+bootIcon(i,open)+'<span>'+(i<0?'은빛':herd[i].reward)+'</span><small>'+(i===metal?'장착 중':open?'장착하기':herd[i].name+'의 부탁')+'</small></button>'
- }).join('')+'</div><small>말마다 표시된 세 단계의 도장을<br>한 판에서 모두 모아 보세요</small></article><button class="primary">마구간으로</button>'
+  return '<button data-metal="'+i+'" '+(open?'':'disabled')+'>'+bootIcon(i,open)+'<span>'+(i<0?'은빛':herd[i].reward)+'</span><small>'+(i===metal?'장착 중':open?'장착하기':herd[i].name+' 손질')+'</small></button>'
+ }).join('')+'</div><small>손질 결과에서 금빛으로 표시된<br>세 줄에 ◆가 모이면 열려요</small></article><button class="primary">마구간으로</button>'
  $('#panel .primary').onclick=()=>{startStage(-1);start-=1400}
  for(let b of panel.querySelectorAll('[data-metal]'))b.onclick=()=>{metal=Number(b.dataset.metal);saveRanch();sound('clip');startStage(-1);start-=1400}
 }
@@ -1082,7 +1049,7 @@ function customText(long=false){
  if(stage===9&&job.kind==='loose'&&phase)return '들뜬 쪽 주황 점을 톡'
  if(stage===10&&stub>=0&&!phase&&!primed&&(mate<0||mate===stub))return '금빛 못은 두 번 톡톡'
  if(stage===10&&phase)return '못 끝을 하나씩 위로 쓱'
- if(stage===5&&!turn)return '초록 점부터 한 획으로'
+ if(stage===5&&!turn)return '초록 점을 따라 이어요'
  if(stage===8&&!phase&&!down)return '꾹 눌러 빨갛게 달궈요'
  if(long&&stage===8&&phase)return '원의 중심을 두드리면 편자가 고르게 펴져요'
  if(stage===3&&!phase&&stub>=0&&!hit[stub])return long?'금빛 못을 위로 뽑고 남은 못은 톡톡 펴요':'금빛 못은 위로 쏙'
@@ -1095,7 +1062,7 @@ function customText(long=false){
  if(stage===4&&hardSpot())return long?'짙은 곳은 길게 왕복해요. 꿀빛에서 멈춰요':'짙은 곳은 왕복으로 쓱쓱'
  if(stage===6&&thickWall.size)return long?'한쪽 끝부터 잘라요. 두 줄은 잠시 꾹 눌러요':'두 줄은 잠시 꾹'
  if(stage===9&&phase)return long?'모루에서 덜 펴진 부분이에요. 주황 점을 두드려 밀착시켜요':parts[gaps[0]]+' 뜬 곳을 톡'
- if(stage===8&&guest===0&&phase)return '앞코 · 왼쪽 · 오른쪽  '+turn+'/3'
+ if(stage===8&&guest===0&&phase)return parts[part()]+' 가운데를 톡'
  if(stage===1&&job.kind==='rim')return '아래쪽 진흙을 쓸어요'
  if(stage===1&&job.kind==='side')return job.right?'오른쪽 흙을 위아래로':'왼쪽 흙을 위아래로'
  if(stage===1&&guest&&mud.length>6)return guest===1?'양옆의 흙을 위아래로 쓱':'앞코에 뭉친 흙을 쓸어요'
@@ -1103,7 +1070,7 @@ function customText(long=false){
  if(stage===3&&phase)return ['집게를 아래로 당겨요','집게를 왼쪽 아래로','집게를 오른쪽 아래로'][guest]
  if(stage===4&&guest)return guest===1?'양옆의 갈색만 길게 긁어요':'앞코의 갈색만 긁어요'
  if(stage===7&&guest===2)return '흰 선을 위아래로 갈아요'
- if(stage===8&&guest===1&&phase)return long?'왼쪽, 앞코, 오른쪽 순서로 가운데를 쳐요':'원 가운데를 톡  '+turn+'/3'
+ if(stage===8&&guest===1&&phase)return long?'왼쪽, 앞코, 오른쪽 순서로 가운데를 쳐요':'원 가운데를 톡'
  if(stage===9&&guest&&!snapped&&moves===0)return guest===1?'오른쪽 위로 맞춰요':'왼쪽 위로 맞춰요'
  if(guest===0&&stage===1){
   if(long)return '갈라진 흙은 누른 채 좌우로 왕복해요'
@@ -1112,7 +1079,7 @@ function customText(long=false){
 
  if(guest===1&&stage===6)return long?'양 끝 중 하나를 잡고 테두리를 따라 끌어요':'끝부터 이어서 잘라요'
  if(guest===1&&stage===7)return long?'남은 흰 선을 따라 둥글게 쓸어요. 양방향 모두 돼요':'테두리를 따라 둥글게'
- if(guest===2&&stage===8&&phase)return long?'왼쪽, 오른쪽, 앞코 순서로 가운데를 쳐요':'원 가운데를 톡  '+turn+'/3'
+ if(guest===2&&stage===8&&phase)return long?'왼쪽, 오른쪽, 앞코 순서로 가운데를 쳐요':'원 가운데를 톡'
  if(guest===2&&stage===10&&!phase)return long?'못 하나를 박고 반대쪽에서 빛나는 짝을 박아요':mate<0?'못 하나를 골라요':'빛나는 짝을 톡'
  return ''
 }
@@ -1331,7 +1298,6 @@ if(n<=3&&job.kind==='loose')nails=job.right?nails.slice(0,-2):nails.slice(2)
 resetSpecial()
 prepareCraft(n)
 moves=fine=pullDrift=0;order=[]
-$('#task').hidden=true
 panel.className=n===-1?'hasGuest':n===11?'results':n===12?'runout':''
 if(n===1){marks=[];if(!training)saveRanch()}
 if(n>0&&n<=10)marks[n-1]=false
@@ -1376,7 +1342,7 @@ b.onclick=()=>{audio();if(n===11||n===0)extended=false;startStage(n==0?-1:n==-1?
 }}
 function finish(v=errors==0?3:errors<=2?2:1){
 
-marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=tools.hidden=true;lock=0;angry=0;status('');finishedAt=clock();again.textContent=training?'결과로 돌아가기':stage===route.at(-1)?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750}
+marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=tools.hidden=true;lock=0;angry=0;status('');again.textContent=training?'결과로 돌아가기':stage===route.at(-1)?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750}
 function shoe(dx=0,dy=0,tone=steel,ghost=false){
 if(stage>=9&&tone===steel&&metal>=0)tone=herd[metal].color
 for(let k of [6,5,3])for(let j=-46;j<=46;j++){
@@ -1542,7 +1508,7 @@ horse(x-3,216,stage===-1?1.37:1.49,t,moving,stage===-1,0,moving?d/590:0,moving?M
 }
 function prompt(){
 if(customText())return customText()
-return ['',mud.length<10?'남은 진흙도 쓸어 줘요':'솔로 진흙을 털어요',active<0?'문제 찾기  '+hit.filter(Boolean).length+' / 3':'',phase?'집게를 아래로 당겨요':'못 끝을 하나씩 톡톡',clean?'꿀빛에서 멈춰요':'거친 바닥을 문질러요','점을 따라 V자로 그어요','튀어나온 벽을 톡톡','빛나는 곳을 좌우로 쓸어요',phase?'중심을 톡  '+turn+'/3':heat>0?'빨개질 때까지 꾹':'편자를 꾹 눌러요',snapped?(drag?.gap<=rules.fit?'딱 맞아요 · 손을 떼요':'조금 더 가운데로'):'점선에 맞춰 끌어요',phase?'못 끝을 위로 쓸어요':'못을 하나씩 톡톡'][stage]}
+return ['',mud.length<10?'남은 진흙도 쓸어 줘요':'솔로 진흙을 털어요',active<0?'돌과 금, 어두운 홈을 찾아요':'',phase?'집게를 아래로 당겨요':'못 끝을 하나씩 톡톡',clean?'꿀빛에서 멈춰요':'거친 바닥을 문질러요','점을 따라 V자로 그어요','튀어나온 벽을 톡톡','빛나는 곳을 좌우로 쓸어요',phase?'중심을 톡':heat>0?'빨개질 때까지 꾹':'편자를 꾹 눌러요',snapped?(drag?.gap<=rules.fit?'딱 맞아요 · 손을 떼요':'조금 더 가운데로'):'점선에 맞춰 끌어요',phase?'못 끝을 위로 쓸어요':'못을 하나씩 톡톡'][stage]}
 function scrapeHint(t,q){
  const patch=hardSpot()
  if(patch)return [patch.x,patch.y+10*q]
@@ -1598,18 +1564,9 @@ else {
  work(t)
  if(stage===6||(stage===10&&guest!==2))guideOrder(stage===6?clips:nails,t)
 }
-task()
-missionUI()
 pony(paused?2:angry?1:0,t)
 box(6,66,29,11,K);box(7,67,27,9,W);icon(9,67,['.......g.g','......ggg.','....kkg.gg','...koook..','..kooyok..','..kyoook..','.kooook...','.koook....','kook......','kk........'],{k:K,g:'#29705b',o:'#ff7c32',y:G})
 for(let i=0;i<3;i++)box(21+4*i,70,3,4,i<carrots?B:"#d8b99a")
-if(done)for(let i=0;i<3;i++){
- const age=t-finishedAt-i*105
- const on=i<score&&(quiet.matches||age>0)
- const jump=on&&!quiet.matches&&age<235?Math.round(4*Math.sin(age/235*Math.PI)):0
- star(70+i*15,62-jump,on)
- if(jump>2)sparkle(74+i*15,54-jump,2)
-}
 key(141,291);icon(135,285,['.....k......','....kk..k...','...kkk...k..','kkkkkk.k..k.','kkkkkk..k.k.','kkkkkk..k.k.','kkkkkk.k..k.','...kkk...k..','....kk..k...','.....k......'],{k:K});if(muted)line(135,296,146,284,D,2)
 
 particles=particles.filter(p=>{let age=(t-p.t)/1000;if(age>.52)return false;let x=p.x+p.v*age,y=p.y-(p.lift||40)*age+145*age*age;box(x,y,2,2,p.col);if(p.col!=='#75432b'&&p.col!=='#a76537')box(x+2,y-1,1,2,W);return true})
@@ -1712,7 +1669,7 @@ if(wear[i]>=17){respond(null,...zones[i]);hit[i]=1;burst(...zones[i],W,5);if(hit
 case 8:
 if(!tapDown){if(!phase&&dist(x,y,78,171)>80){down=false;heatTime=t}break}
 if(!phase){if(dist(x,y,78,171)>77)down=false;else rubSound("fire",78,t)}
-else{down=false;let off=dist(x,y,...die())>=special.dieRadius;if(!off){if(dist(x,y,...die())<=rules.center){fine++;say('정중앙  '+fine+' / 2',550)}else{bends.push(part());say(parts[part()]+' · 맞출 때 보정해요',850)}strike(...die());respond('hammer',...die());burst(...die(),G,10+Math.round(pulse.glow*10));turn++;flash=t+160;cycle=t;if(turn==3)finish()}
+else{down=false;let off=dist(x,y,...die())>=special.dieRadius;if(!off){if(dist(x,y,...die())<=rules.center){fine++;say('정중앙!',550)}else{bends.push(part());say(parts[part()]+' · 맞출 때 보정해요',850)}strike(...die());respond('hammer',...die());burst(...die(),G,10+Math.round(pulse.glow*10));turn++;flash=t+160;cycle=t;if(turn==3)finish()}
 else miss('빛나는 원 안을 눌러요')}
 break
 case 9:
@@ -1774,7 +1731,7 @@ if(extract)hookPull=0
 if(stage===3&&drag.stub&&!hit[stub])say('금빛 못을 위로 끌어 뽑아요')
 if(stage==3&&phase&&shift>0){shift=0;say('화살표를 따라 당겨요')}
 if(stage==8&&!phase)heatTime=clock()
-if(stage==10&&phase&&drag.nail>=0)say('못 끝을 조금 더 위로 밀어요');if(stage==9&&drag.grab){if(snapped){sx=sy=0;fitStamp=moves===1&&drag.gap<=rules.fit;fitScore=drag.gap<=9?3:drag.gap<=14?2:1
+if(stage==10&&phase&&drag.nail>=0)say('못 끝을 조금 더 위로 밀어요');if(stage==9&&drag.grab){if(snapped){sx=sy=0;fitStamp=drag.gap<=rules.fit;fitScore=drag.gap<=9?3:drag.gap<=14?2:1
 if(gaps.length){phase=1;snapped=false;until=0;sound('pick');$('h1').textContent='편자 보정'}else finishFit()}else if(dist(sx,sy,drag.sx,drag.sy)>6)say('놓은 자리에서 더 끌어 보세요')}
 }
 c.onlostpointercapture=e=>{if(e.pointerId==hand&&down){down=false;hookPull=0;if(stage==9&&!done){snapped=false}if(stage==3)shift=0}}
