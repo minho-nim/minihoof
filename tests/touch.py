@@ -28,7 +28,7 @@ with sync_playwright() as p:
 
  if sys.argv[1]=='repair':
   guest=0;run=0
-  button();button()
+  button();button('.extend');button()
   ev('startStage(4)')
   for y in range(136,237,12):swipe(22,y,79,y)
   button('#keep')
@@ -72,11 +72,13 @@ with sync_playwright() as p:
   assert not errors,errors
   sys.exit(0)
  guest=int(sys.argv[1]);button()
- for run in range(3):
+ for run in range(4):
   button('[data-guest="'+str(guest)+'"]')
   t.wait_for_timeout(1400);shot('queue')
   print(ev('[job,route]'))
+  assert ev('route.length>=3&&route.length<=5')
   button()
+  care_begin=ev('performance.now()')
   shot(1)
   if run==0:button("#hint");shot("hint");button("#hint")
   if ev("rivulets.length"):
@@ -157,11 +159,17 @@ with sync_playwright() as p:
    nxt()
   if ev("stage===8"):
    touch('Start',78,210);t.wait_for_timeout(1390);touch('End');shot('forge')
+   if ev('brief()'):
+    i=ev('needWork()')
+    x,y=ev('anvilPoint(needWork())')
+    delta=ev('-2*errorAt(needWork())')
+    swipe(x,y,x+(i-1)*delta,y+(delta if i==1 else 0))
+    assert ev('Math.abs(errorAt(%d))<=1'%i)
    for i in range(3):
     for k in range(10):
      diff=ev('errorAt(%d)'%i)
      if abs(diff)<=1:break
-     button('.bench button:nth-child(%d)'%(1 if diff>0 else 2))
+     if not ev('brief()'):button('.bench button:nth-child(%d)'%(1 if diff>0 else 2))
      tap(*ev('anvilPoint(%d)'%i))
    print('iron',ev('[iron,rim,mismatch()]'))
    assert ev('mismatch()<=1')
@@ -180,12 +188,13 @@ with sync_playwright() as p:
     swipe(x,y,x,y-23)
    nxt()
 
+  print('care seconds', (ev('performance.now()')-care_begin)/1000,flush=True)
   assert ev('stage===12')
   assert ev('ride.field.length===5&&ride.me.i===2')
   # Speed through the course using the same fixed simulation steps.
   ev('while(!ride.done)updateRide(ride,1/90)')
   t.wait_for_selector('#same')
-  assert ev('book[guest].trail.distance>0')
+  assert ev('book[guest].trail.distance===250&&book[guest].trail.seconds<17')
   button();t.wait_for_function('stage===11');shot('result')
   print(ev('[book[guest],document.querySelector("footer").innerText,route]'))
   assert ev('route.every(n=>scores[n-1]>0)&&document.querySelectorAll("[data-lesson]").length===route.length')

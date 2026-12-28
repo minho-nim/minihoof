@@ -372,12 +372,14 @@ function carryOver(i){
  if(!p)return null
  const swap=p.wear>=trailRules.replace
  const heavy=p.mud+p.rock+p.bumps>=4||p.wear>=36
- const steps=swap?(heavy?complete:[1,2,3,8,9,10]):heavy?[1,2,4,5,6,7]:[1,2,4,5]
+ const inspect=p.rock||p.bumps
+ const steps=swap?(inspect?[1,2,3,8,9]:[1,3,4,8,9]):
+  inspect?(heavy?[1,2,4,6,7]:[1,2,4]):heavy?[1,4,6,7]:[1,4,5]
  const bits=[]
  if(p.brook)bits.push('물기')
  if(p.mud)bits.push('진흙 '+Math.min(3,p.mud)+'곳')
  if(p.rock)bits.push('돌 '+Math.min(3,p.rock)+'개')
- if(p.bumps&&!swap&&bits.length<3)bits.push('갈라진 벽')
+ if(p.bumps&&bits.length<3)bits.push('갈라진 벽')
  if(swap)bits.push('편자 교체')
  if(!bits.length)bits.push('가벼운 먼지와 홈 손질')
  return {title:bits.join(' · '),steps,kind:p.mud?'hard':swap?'loose':'trail',trail:p,visit:book[i].visits,right:!!((p.rank??p.jumps)%2)}
@@ -403,8 +405,8 @@ function stride(){
  return {balance,fit,feel,tender}
 }
 // Metres and seconds. All runners share the same fixed finish line.
-const raceRules={length:600,gate:3,launch:.34,window:.136,late:.192,turn:240,straight:500,replay:.32,
- styles:['지구력','선행','추입'],cost:[2.15,2.9,2.55],
+const raceRules={length:250,gate:1,close:.25,launch:.34,window:.136,late:.192,turn:94,straight:200,replay:.32,
+ styles:['지구력','선행','추입'],cost:[4.85,5.8,5.45],
  // Early, cruising, home stretch. A strong start costs Gu-reum a slower finish.
  pace:[[16.35,16.6,17],[17.65,16.35,16.15],[15.75,16.4,18.4]],
  rivals:[[17.9,16.8,16.65],[16.55,17.32,17.8],[17.3,16.95,17.45],[16.5,16.8,18.95]]}
@@ -412,7 +414,7 @@ const silks=['#cc4142','#396ca7','#ffd14f','#18876d','#a44983']
 const fieldNames=['단풍','하늘','','솔잎','자두']
 const positions=r=>[...r.field].sort((a,b)=>a.finish!=null&&b.finish!=null?a.finish-b.finish:b.x-a.x)
 const place=r=>positions(r).indexOf(r.me)+1
-const bend=x=>soft((x-raceRules.turn)/65)*soft((raceRules.straight-x)/65)
+const bend=x=>soft((x-raceRules.turn)/31)*soft((raceRules.straight-x)/31)
 function initRide(){
  const motion=stride()
  const field=fieldNames.map((name,i)=>{
@@ -427,7 +429,7 @@ function initRide(){
   boost:0,started:false,paused:false,ended:false,done:false,flash:-10,
   snapshots:[],note:'',until:-5,wear,stills:new Map(),lastRank:3}
  panel.innerHTML='<div class="trip"><b id="meters"></b><span id="pathName"></span><span id="timeLeft"></span></div><button id="holdRun" aria-label="일시정지">Ⅱ</button><button id="rideAudio"></button><div class="rideNote" aria-live="polite"></div><div class="reserve"><span id="fuel"></span><i></i><em id="combo"></em></div><button id="paceTap">출발 대기</button>'
- c.ariaLabel='600m 경마 · 3번 '+current().name+'. 출발 신호에 톡, 이후 발굽 박자에 맞춰 톡. 쉬면 체력이 회복돼요.'
+ c.ariaLabel='250m 경마 · 3번 '+current().name+'. 출발 신호에 톡, 이후 발굽 박자에 맞춰 톡. 쉬면 체력이 회복돼요.'
  const j=$('#paceTap')
  j.onpointerdown=racePress
  j.onclick=e=>{if(!e.detail)raceTap()}
@@ -507,7 +509,7 @@ function updateRide(r,dt){
  const m=r.me,home=m.x>=raceRules.straight
  if(home&&r.reserve==null)r.reserve=r.energy
  if(!home&&r.energy<5)r.resting=true
- if(r.resting&&(home||r.energy>=11)){
+ if(r.resting&&(home||r.energy>=14)){
   // Skip a partial cue when recovery ends in the middle of a tap window.
   if(beatOffset(r)>-raceRules.window)r.beat=Math.round(m.step)
   r.resting=false
@@ -515,12 +517,12 @@ function updateRide(r,dt){
  r.boost=Math.max(0,r.boost-dt)
  if(m.step>r.beat+1.32)r.chain=0
  // A deliberate rest is more effective than repeatedly pressing during recovery.
- const recovery=r.boost>0?.32:r.time-r.lastTap>1?7:5
+ const recovery=r.boost>0?.32:r.time-r.lastTap>1?12:8
  if(m.finish==null)r.energy=bound((r.energy+dt*(home?-2:recovery))/100)*100
  for(const f of r.field){
   const [early,mid,late]=f.pace
   const curve=bend(f.x)
-  let goal=mid+(early-mid)*soft((190-f.x)/90)+(late-mid)*soft((f.x-470)/55)
+  let goal=mid+(early-mid)*soft((80-f.x)/38)+(late-mid)*soft((f.x-187)/26)
   if(f===m){
    goal-=curve*(.35+(3-r.balance)*.53+(3-r.fit)*.39)
    goal-=(3-r.fit)*.14+(3-r.balance)*.11+(r.tender?.65:0)
@@ -554,7 +556,11 @@ function updateRide(r,dt){
  const rank=place(r)
  if(rank<r.lastRank&&r.time>2&&m.finish==null)raceNote(r,rank===1?'선두로!':rank+'위로 추월!')
  r.lastRank=rank
- if(r.field.every(f=>f.finish!=null))r.done=true
+ if(r.field.every(f=>f.finish!=null)){
+  r.done=true
+  const order=positions(r)
+  r.close=order[1].finish-order[0].finish<=raceRules.close
+ }
 }
 function returnHome(r){
  if(r.ended||!r.done)return
@@ -569,24 +575,24 @@ function returnHome(r){
   wear:Math.min(100,r.wear+22+(3-r.fit)*4+Math.min(16,r.misses*2)+(tired?7:0)),
   fit:r.fit,shoe:iron?.profile?.slice()||job.trail?.shoe||[0,0,0]}
  rec.trail=p
- rec.best600=Math.min(rec.best600||Infinity,p.seconds)
+ rec.best250=Math.min(rec.best250||Infinity,p.seconds)
  report=summary()
  const next=requestFor(guest)
- panel.innerHTML='<div class="homeSlip"><b>3번 '+r.me.name+' · '+rank+'위</b><small>600m　'+p.seconds.toFixed(2)+'초 · 최고 '+rec.best600.toFixed(2)+'초</small><div class="placing">'+order.map((f,i)=>'<span class="'+(f===r.me?'mine':'')+'">'+(i+1)+'위　'+f.name+'<i>'+f.finish.toFixed(2)+'초</i></span>').join('')+'</div><small>최고 '+p.bestChain+'연속 · 편자 마모 '+p.wear+'%</small><strong>다음 손질 · '+next.steps.length+'단계</strong><small>'+next.title+(stored?'':' · 저장 실패')+'</small></div><button id="same">'+r.me.name+' 다시 손질</button><button class="primary">손질 결과 ›</button>'
+ panel.innerHTML='<div class="homeSlip"><b>3번 '+r.me.name+' · '+rank+'위</b><small>250m　'+p.seconds.toFixed(2)+'초 · 최고 '+rec.best250.toFixed(2)+'초</small><div class="placing">'+order.map((f,i)=>'<span class="'+(f===r.me?'mine':'')+'">'+(i+1)+'위　'+f.name+'<i>'+f.finish.toFixed(2)+'초</i></span>').join('')+'</div><small>최고 '+p.bestChain+'연속 · 편자 마모 '+p.wear+'%</small><strong>다음 손질 · '+next.steps.length+'단계</strong><small>'+next.title+(stored?'':' · 저장 실패')+'</small></div><button id="same">'+r.me.name+' 다시 손질</button><button class="primary">손질 결과 ›</button>'
  $('#same').onclick=()=>pickGuest(guest)
  $('#panel .primary').onclick=()=>startStage(11)
 }
 // The horizontal coordinate tracks the nose, including on the finish camera.
 function raceCamera(r){
  const sorted=positions(r),lead=sorted[0].x,back=sorted[4].x
- const wide=bend(lead),home=soft((lead-490)/36)
+ const wide=bend(lead),home=soft((lead-197)/20)
  // Frame the moving pack until the player crosses. Only the replay uses a fixed camera.
- const zoom=quiet.matches?.86:.76+.19*soft(lead/80)-.13*wide+.09*home
+ const zoom=quiet.matches?.86:.76+.19*soft(lead/39)-.13*wide+.09*home
  const target=3.65*zoom,spread=lead-back
  const scale=target/Math.pow(1+Math.pow(spread*target/69,6),1/6)
  const focus=.22*r.me.x+.78*(lead+back)/2
  const tracking=91+(lead-focus)*scale
- const approach=soft((lead-546)/54)
+ const approach=soft((lead-226)/24)
  const nose=tracking+(120-tracking)*approach
  return {zoom,wide,home,ground:lead*3.4-91,scale,scroll:lead*scale-nose}
 }
@@ -614,7 +620,7 @@ function photoScene(r,t){
  $('#holdRun').hidden=$('#paceTap').hidden=$('.reserve').hidden=true
  $('#meters').textContent=place(r)+'위 / 5'
  $('#pathName').textContent=progress<1?'결승 재생':'사진 판정'
- $('#timeLeft').textContent='600 m'
+ $('#timeLeft').textContent='250 m'
  $('.rideNote').textContent='1위 '+r.winner.name+' · '+r.winner.finish.toFixed(2)+'초'
 }
 function raceTrack(r,cam){
@@ -744,7 +750,7 @@ function showField(r,cam){
 function raceHud(r){
  const el=$('#paceTap'),p=r.me.x
  const set=(sel,txt)=>{const node=$(sel);if(node.textContent!==txt)node.textContent=txt}
- const phase=r.time<0?'게이트':p>=500?'최종 직선':p>=240?'코너':'백스트레치'
+ const phase=r.time<0?'게이트':p>=raceRules.straight?'최종 직선':p>=raceRules.turn?'코너':'백스트레치'
  set('#meters',r.time<0?'3번 '+r.me.name:place(r)+'위 / 5')
  set('#pathName',phase)
  set('#timeLeft',Math.max(0,Math.ceil(raceRules.length-p))+' m')
@@ -759,7 +765,7 @@ function raceHud(r){
  set('#fuel','체력 '+Math.round(r.energy))
  $('.reserve i').style.setProperty('--fuel',r.energy+'%')
  set('#combo',r.chain>1?r.chain+'연속':'③ '+r.me.name)
- set('.rideNote',r.time<0?Math.ceil(-r.time)+'  ·  '+raceRules.styles[guest]+'  ·  '+r.me.name:r.resting?'잠깐 쉬고 다시 달려요':r.time<r.until?r.note:r.time<2?r.feel:p>=500?'남은 힘으로 전력 질주!':r.energy<24?'두세 박자 쉬어 가요':p>=240?(r.balance===3?'균형 잡힌 코너링':'코너에서 속도를 조절해요'):r.time<7?'버튼이 민트색일 때 톡!':'쉬면 체력이 차요')
+ set('.rideNote',r.time<0?Math.ceil(-r.time)+'  ·  '+raceRules.styles[guest]+'  ·  '+r.me.name:r.resting?'잠깐 쉬고 다시 달려요':r.time<r.until?r.note:r.time<2?r.feel:p>=raceRules.straight?'남은 힘으로 전력 질주!':r.energy<32?'두세 박자 쉬어 가요':p>=raceRules.turn?(r.balance===3?'균형 잡힌 코너링':'코너에서 속도를 조절해요'):r.time<5?'버튼이 민트색일 때 톡!':'쉬면 체력이 차요')
 }
 function rideScene(t){
  const r=ride
@@ -773,7 +779,7 @@ function rideScene(t){
   }
   if(r.done){
    r.photoSince??=t
-   if(t-r.photoSince>=(quiet.matches?1250:1940))returnHome(r)
+   if(!r.close||t-r.photoSince>=(quiet.matches?950:1640))returnHome(r)
   }
  }
  r.now=t
@@ -1133,7 +1139,12 @@ function stock(size){
  return form.map((v,i)=>size*6-v+(k===i?2:-1)+(job.kind==='loose'&&i===(job.right?2:0)?4:0))
 }
 function newIron(size=0){
- return {size,profile:stock(size),direction:1,hits:0,trial:false}
+ const profile=stock(size)
+ // Two working ends and the toe are independently sprung out of shape.
+ if(brief())for(let i=0;i<3;i++){
+  if(Math.abs(profile[i]-rim[i])<=1)profile[i]=rim[i]+((i+job.visit+guest)%2?3:-3)
+ }
+ return {size,profile,direction:1,hits:0,trial:false}
 }
 const errorAt=i=>iron.profile[i]-rim[i]
 const mismatch=()=>Math.max(...stations.map((_,i)=>Math.abs(errorAt(i))))
@@ -1145,6 +1156,12 @@ function needWork(){
  return stations.map((_,i)=>i).sort((a,b)=>Math.abs(errorAt(b))-Math.abs(errorAt(a)))[0]
 }
 function forgeTip(long){
+ if(brief()){
+  if(!phase)return '편자를 꾹 눌러 달궈요'
+  if(mismatch()<=1)return '고르게 맞아요 · 대 보기'
+  const i=needWork()
+  return long?'양옆과 앞코를 점선으로 밀어요. 톡 치면 조금씩 맞아요':parts[i]+(errorAt(i)>0?' 안으로 밀거나 톡':' 밖으로 밀거나 톡')
+ }
  if(!phase)return long?'작은 편자부터 큰 편자까지 골라 보고, 불 위에서 꾹 눌러요':'크기를 고르고 꾹 달궈요'
  const i=needWork()
  if(mismatch()<=1)return '고르게 맞아요 · 대 보기'
@@ -1170,13 +1187,13 @@ function craftUI(){
   b.id='keep';b.hidden=true
  }else if(stage===8){
   if(!phase){
-   for(const size of [-1,0,1])add(['작게','보통','크게'][size+1],()=>{
+   if(!brief())for(const size of [-1,0,1])add(['작게','보통','크게'][size+1],()=>{
     if(size!==iron.size){iron=newIron(size);heat=0;sound('pick');refreshBench()}
    },size===iron.size)
   }else{
-   for(const dir of [-1,1])add(dir===1?'넓히기':'좁히기',()=>{iron.direction=dir;sound('pick');refreshBench()},iron.direction===dir)
+   if(!brief())for(const dir of [-1,1])add(dir===1?'넓히기':'좁히기',()=>{iron.direction=dir;sound('pick');refreshBench()},iron.direction===dir)
    add('대 보기',()=>{
-    if(mismatch()>9){iron.trial=true;say('차이가 너무 커요 · '+forgeTip(true));return}
+    if(mismatch()>(brief()?3:9)){iron.trial=true;say('차이가 너무 커요 · '+forgeTip(true));return}
     finish(mismatch()<=1?3:mismatch()<=3?2:1)
     if(!training)advance()
    }).id='tryFit'
@@ -1215,7 +1232,7 @@ function drawAnvil(t){
   oval(a,b,5,5,K)
   if(ok)sparkle(a,b,3)
   else{
-   const d=iron.direction,dx=(i-1)*d,dy=i===1?d:0
+   const d=brief()?-Math.sign(errorAt(i)):iron.direction,dx=(i-1)*d,dy=i===1?d:0
    line(a-dx*3,b-dy*3,a+dx*3,b+dy*3,W,1)
    for(const s of [-2,2])line(a+dx*3,b+dy*3,a+dy*s,b+dx*s,W,1)
   }
@@ -1269,6 +1286,79 @@ function layerPixel(x,y){
  }
 }
 function hardSpot(){return patches.find(p=>p.left>p.size*.14)}
+// Fragments leave the tool along the stroke before falling under the hoof.
+let scraps=[],cuts=[]
+function shed(kind,x,y,dx,dy){
+ if(quiet.matches)return
+ const angle=Math.atan2(dy,dx)
+ const size=kind==='clay'?6:5
+ scraps.push({kind,x,y,angle,size,t:clock(),vx:Math.cos(angle)*37+(R()-.5)*20,vy:Math.sin(angle)*25-37})
+ if(scraps.length>16)scraps.shift()
+}
+function drawScraps(t){
+ scraps=scraps.filter(s=>{
+  const age=(t-s.t)/1000
+  if(age>.66)return false
+  const x=s.x+age*s.vx,y=s.y+age*s.vy+240*age*age
+  g.save();g.translate(Math.round(x),Math.round(y));g.rotate(s.angle+age*5)
+  if(s.kind==='curl'){
+   const roll=bound(age*5)
+   // The ribbon shortens and coils as the blade lifts it.
+   const tail=Math.round(10-7*roll)
+   box(-tail,-2,tail+2,4,'#8f4929');box(-tail,-2,tail+1,2,'#ffdc91')
+   oval(1,0,4,4,'#81432d');oval(1,-1,3,3,'#ffc16b')
+   oval(1,-1,2,2,'#a55c34');box(0,-2,2,2,'#ffeca6')
+  }else{
+   const clay=s.kind==='clay'
+   poly(clay?'#80422b':'#cf8750',[-6,-3,2,-s.size,6,-2,4,2,-1,4,-5,2])
+   line(-4,-2,2,1,clay?'#b67642':W,2)
+  }
+  g.restore();return true
+ })
+}
+function chipAt(i,x,y){
+ const [a,b]=clips[i],len=Math.hypot(a-78,b-177)
+ const dx=(a-78)/len,dy=(b-177)/len
+ const depth=Math.round(Math.max(-2,Math.min(2,((x-a)*dx+(y-b)*dy)*.35)))
+ cuts[i]={a,b,dx,dy,depth}
+ shed('wall',a,b,dx,dy)
+}
+function wallPiece(a,b,dx,dy,length,col){
+ const pt=(u,v)=>[Math.round(a+dx*u-dy*v),Math.round(b+dy*u+dx*v)]
+ poly(col,[...pt(-3,-6),...pt(length-1,-6),...pt(length+1,-2),...pt(length,5),...pt(-3,6)])
+ line(...pt(length-2,-4),...pt(length-1,3),W)
+}
+function showCuts(){
+ cuts.forEach(({a,b,dx,dy,depth})=>wallPiece(a,b,dx,dy,2+depth,'#ecad65'))
+}
+function formIron(x,y,initial){
+ if(initial){
+  const i=nearest(stations.map((_,k)=>anvilPoint(k)),x,y,28)
+  if(i<0){say('양옆이나 앞코를 잡아요');return}
+  drag.anvil=i;drag.original=iron.profile[i];drag.before=Math.abs(errorAt(i))
+  return
+ }
+ const i=drag.anvil
+ if(i==null)return
+ const delta=i===1?y-drag.y:(x-drag.x)*(i-1)
+ const next=Math.max(-12,Math.min(12,drag.original+Math.round(delta/2)))
+ if(next===iron.profile[i])return
+ drag.pulled=true;iron.profile[i]=next
+ rubSound('grit',x,clock(),.55)
+ if(Math.abs(errorAt(i))<=1&&drag.before>1)sound('seat',x)
+ drag.before=Math.abs(errorAt(i))
+}
+function releaseIron(){
+ const i=drag.anvil
+ if(i==null)return
+ if(!drag.pulled)iron.profile[i]-=Math.sign(errorAt(i))*Math.min(2,Math.abs(errorAt(i)))
+ iron.hits++
+ const [x,y]=anvilPoint(i),ok=Math.abs(errorAt(i))<=1
+ strike(x,y);respond('hammer',x,y);burst(x,y,ok?mint:G,7)
+ if(ok)sound('seat',x)
+ say(mismatch()<=1?'꼭 맞아요 · 대 보기':parts[i]+(ok?' 딱 맞아요':errorAt(i)>0?' 안쪽으로':' 바깥쪽으로'),580)
+}
+
 function splitWall(i){
  if(!thickWall.delete(i))return false
  const [x,y]=clips[i]
@@ -1284,6 +1374,7 @@ function warped(x,y){
  return [x,y]
 }
 function finishFit(){
+ for(const a of stations){const [x,y]=shaped(...edge(a),rim);burst(x,y,W,5)}
  phase=0;flash=clock();rememberTouch();sound('steam');finish(fitScore)
 }
 function rub(x,y,t){
@@ -1321,10 +1412,16 @@ if(fresh||bad||glide){
  rubSound(coarse?'crust':fresh?'blade':'silk',x,t,bad?.7:1)
  if(coarse&&t-last>86){sound('grain',x);last=t}
  if(fresh||bad)burst(x,y,fresh?G:P,1)
+ if(fresh&&(!drag.peel||dist(x,y,...drag.peel)>=19)){
+  drag.peel=[x,y];shed('curl',x,y,drag.ux||0,drag.uy||-0.01)
+ }
 }
 if(bad){say('분홍빛은 너무 깊어요');angry+=bad;if(angry>260){lock=t+2000;angry=0;down=false}}
 const keep=$('#keep')
-if(keep)keep.hidden=clean<total*.38
+if(keep){
+ keep.hidden=clean<total*.38
+ if(brief())keep.textContent=clean-pink*1.65>=total*.91&&!hardSpot()?'꿀빛 완성 ✓':'여기서 멈추기'
+}
 }
 function calm(){angry=0;for(let i=0;i<5;i++)particles.push({x:35,y:44,t:performance.now(),v:R()*45-22,col:'#fe9090'})}
 const names=['','진흙 털기','살펴보기','편자 빼기','바닥 긁기','V자 다듬기','벽 자르기','줄질','편자 달구기','편자 맞추기','못 박기']
@@ -1361,8 +1458,9 @@ function rough(x,y){
  return true
 }
 
+function brief(){return route.length<=5}
 function shape(){
- const count=[10,12,8][guest]
+ const count=brief()&&job.kind!=='side'?[6,8,6][guest]:[10,12,8][guest]
  const arc=[1.95,2.15,1.57][guest]
  clips=Array.from({length:count},(_,i)=>edge(arc*(2*i/(count-1)-1),1.087))
  nails=[[-1.94,-1.28,-.55,.55,1.28,1.94],[-2.16,-1.55,-.92,-.36,.36,.92,1.55,2.16],[-2,-1.46,-.88,-.34,.34,.88,1.46,2]][guest].map(a=>edge(a))
@@ -1459,17 +1557,17 @@ function current(){return herd[guest]}
 const complete=[1,2,3,4,5,6,7,8,9,10]
 const requests=[
  [
-  ['바싹 마른 흙과 낡은 편자',complete,'dry'],
-  ['젖은 진흙 아래 박힌 돌',[1,2,4,5],'wet'],
-  ['굳은 흙과 두꺼운 발굽 벽',[1,2,4,5,6,7],'hard']
+  ['바싹 마른 흙과 낡은 편자',[1,3,4,8,9],'dry'],
+  ['젖은 진흙 아래 박힌 돌',[1,2,4],'wet'],
+  ['굳은 흙과 두꺼운 발굽 벽',[1,4,6,7],'hard']
  ],[
-  ['한쪽만 길어진 발굽 벽',[1,2,4,5,6,7],'side'],
-  ['잔돌이 박힌 낡은 편자',complete,'stones'],
+  ['한쪽만 길어진 발굽 벽',[1,4,6,7],'side'],
+  ['잔돌이 박힌 낡은 편자',[1,2,3,8,9],'stones'],
   ['갈라진 벽과 거친 테두리',[1,2,6,7],'rim']
  ],[
-  ['앞코에 엉긴 흙과 깊은 홈',[1,2,4,5],'toe'],
-  ['한쪽이 들뜬 편자',[1,2,3,8,9,10],'loose'],
-  ['부러진 못이 남은 편자',complete,'nail']
+  ['앞코에 엉긴 흙과 깊은 홈',[1,4,5],'toe'],
+  ['한쪽이 들뜬 편자',[1,3,8,9],'loose'],
+  ['부러진 못이 남은 편자',[1,3,4,8,9],'nail']
  ]]
 let job,route=complete,extended=false,extraRocks=[],stub=-1
 function requestFor(i){
@@ -1484,7 +1582,7 @@ function plan(){
  route=extended?complete:job.steps
 }
 function routeName(steps){
- return (steps.length===10?'전체':steps.length===4?'가벼운':'일반')+' 손질 · '+steps.length+'단계'
+ return (steps.length===10?'전체':steps.length<=3?'가벼운':'일반')+' 손질 · '+steps.length+'단계'
 }
 function nextGuest(){
  const others=[(guest+1)%3,(guest+2)%3]
@@ -1495,7 +1593,7 @@ function pickGuest(i){
 }
 function selection(){
  const h=current()
- const details=job.trail?(job.trail.rank?'지난 경주 '+job.trail.rank+'위':'지난 달리기 '+job.trail.distance+' m')+' · 마모 '+job.trail.wear+'%':route.includes(3)?'새 편자를 달아 줘요':route.includes(7)?'발굽 가장자리를 매끈하게':'바닥과 V자 홈을 말끔하게'
+ const details=job.trail?(job.trail.rank?'지난 경주 '+job.trail.rank+'위':'지난 달리기 '+job.trail.distance+' m')+' · 마모 '+job.trail.wear+'%':route.length===10?'솔질부터 새 편자까지':route.map(n=>['','솔질','진단','제거','긁기','홈','니퍼','줄질','모루','맞춤','못'][n]).join(' · ')
  const title=!job.trail&&job.kind==='side'?(job.right?'오른쪽':'왼쪽')+'만 길어진 발굽 벽':job.title
  return '<div class="ticket"><b>'+h.name+'</b><small>'+title+'</small><strong>'+routeName(route)+'</strong><small>'+details+'</small></div>'+
  (job.steps.length<10?'<button class="extend">'+(extended?'추천 손질로':'전체 10단계로')+'</button>':'')+
@@ -1590,7 +1688,7 @@ function resetSpecial(nextStage){
 function customText(long=false){
  if(job.trail&&stage===1){
   if(rivulets.length)return '개울 물기를 아래로 쓸어요'
-  if(crust.some(o=>!o.broken))return '둥근 진흙을 꾹 눌러요'
+  if(crust.some(o=>!o.broken))return '흙덩이를 문지르거나 꾹'
   return '남은 먼지를 솔로 털어요'
  }
  if(job.trail&&stage===2&&active<0){
@@ -1599,13 +1697,14 @@ function customText(long=false){
   return 'V자 홈을 소독해요'
  }
  if(stage===8)return forgeTip(long||first&&phase&&iron.hits===0)
- if(stage===4&&clean>=total*.38)return long?'거친 갈색을 긁고 꿀빛에서 멈춰요. 분홍빛은 너무 깊어요':hardSpot()?'짙은 곳이 남았어요':clean>=total*.91?'꿀빛이에요 · 이제 멈춰요':'갈색만 더 긁어도 돼요'
+ if(stage===4&&pink>total*.035)return '깊이 깎았어요 · 분홍빛은 피하세요'
+ if(stage===4&&clean>=total*.38)return long?'거친 갈색을 긁고 꿀빛에서 멈춰요. 분홍빛은 너무 깊어요':hardSpot()?'짙은 곳이 남았어요':clean-pink*1.65>=total*.91?'꿀빛이에요 · 이제 멈춰요':'갈색만 더 긁어도 돼요'
  if(stage===9&&mismatch()>1)return parts[needWork()]+' · '+(errorAt(needWork())>0?'넓어요':'좁아요')+(mismatch()>3?' · 다시 두드려요':' · 얹어 봐요')
  if(stage===1&&job.kind==='wet')return long?'물방울이 맺힌 세 줄을 위에서 아래로 밀어내요':'물방울을 아래로 쭉'
  if(stage===1&&job.kind==='hard')return crust.some(o=>!o.broken)?(long?'덩어리를 잠시 꾹 눌러 깨고 남은 흙을 쓸어요':'둥근 표시 안을 꾹 눌러요'):'남은 흙을 쓸어내요'
  if(stage===2&&active===0)return rockDir()>0?'돌을 오른쪽으로 쏙':'돌을 왼쪽으로 쏙'
  if(stage===2&&active===2)return wash.length?'민트색 점을 따라 소독해요':'홈을 톡 눌러 소독해요'
- if(stage===6&&job.kind==='side')return '긴 쪽만 잘라요 · 두 줄은 꾹'
+ if(stage===6&&job.kind==='side')return '긴 쪽을 따라 쓱 · 두 줄은 꾹'
  if(stage===7&&job.kind==='side')return job.right?'오른쪽 선을 따라 쓱':'왼쪽 선을 따라 쓱'
  if(stage===7&&job.kind==='rim')return polishing?'금빛 선을 쓸어 광내요':'흰 선을 따라 한 번 갈아요'
  if(stage===10&&stub>=0&&!phase&&!primed&&(mate<0||mate===stub))return '금빛 못은 두 번 톡톡'
@@ -1674,6 +1773,12 @@ function showWet(){
   for(const d of [-4,4])line(x+d,y+14,x,y+18,mint,2)
  }
 }
+function breakClod(o){
+ o.broken=true
+ for(const d of [-1,1])shed('clay',o.x+d*4,o.y,d,-.4)
+ mud=mud.filter(([a,b])=>dist(a,b,o.x,o.y)>25)
+ burst(o.x,o.y,'#995535',12);sound('crumble',o.x);rememberTouch()
+}
 function showCrust(){
  for(const o of crust){
   if(o.broken)continue
@@ -1704,7 +1809,7 @@ function loosen(x,y,t){
   o.len+=Math.abs(delta)
   rubSound('crust',x,t);if(o.len<6||o.dir===sign)continue
   if(!o.dir){o.dir=sign;burst(o.x,o.y,P,3);sound('pick')}
-  else{o.broken=true;mud=mud.filter(([a,b])=>dist(a,b,o.x,o.y)>22);burst(o.x,o.y,'#995535',14);sound('crumble',o.x)}
+  else breakClod(o)
  }
 }
 function drawHook(){
@@ -1746,6 +1851,7 @@ function slideClip(x,y,t,initial){
  if(!initial&&Math.abs(index-drag.clip)!==1&&drag.clip!=null)return
  if(drag.clip!=null&&dist(x,y,...clips[index])>8)return
  if(splitWall(index))return
+ chipAt(index,x,y)
  drag.clip=index
  order.push(index);hit[index]=1;strike(...clips[index]);burst(...clips[index],P,5)
  if(t-last>56||initial){respond('clip',...clips[index]);last=t}
@@ -1837,6 +1943,7 @@ function endPractice(){
  training=null;startStage(11)
 }
 function startStage(n){
+ scraps=[];if(n<=6)cuts=[]
  if(n===-1||!job)plan()
  fadeTouch();resetPulse()
 
@@ -1851,14 +1958,18 @@ if(training&&n===9)iron.profile=rim.slice()
 shape()
 if(n>=1&&n<=3&&job.trail?.shoe)nails=nails.map(p=>shaped(...p,job.trail.shoe))
 if(n===10)nails=nails.map(p=>shaped(...p,iron.profile))
+if(n===3&&brief()){
+ nails=[nails[0],nails[2],nails.at(-3),nails.at(-1)]
+}
 if(n===6)clips=clips.map(p=>shaped(...p,rim))
 if(n===7){zones=zones.map(p=>shaped(...p,rim));special.rim=special.rim.map(p=>shaped(...p,rim))}
 if(job.kind==='side'){
  clips=job.right?clips.slice(-6):clips.slice(0,6)
  special.rim=job.right?special.rim.slice(10):special.rim.slice(0,11)
 }
-if(n<=3&&job.kind==='loose')nails=job.right?nails.slice(0,-2):nails.slice(2)
+if(n<=3&&!brief()&&job.kind==='loose')nails=job.right?nails.slice(0,-2):nails.slice(2)
 resetSpecial(n)
+if(brief()&&stub>=0)stub=job.right?1:nails.length-2
 prepareCraft(n)
 moves=pullDrift=0;order=[]
 panel.className=n===-1?'hasGuest':n===11?'results':n===12?'runout':''
@@ -1886,13 +1997,20 @@ craftUI()
 g.putImageData(bg,0,0);depth.fill(0);total=clean=pink=0;hoof();base=g.getImageData(0,0,156,312);if(n>=5||!route.includes(4))smooth()
 if(sole&&n>=5)for(let i=0;i<depth.length;i++)if(depth[i]&&sole.mask[i])base.data.set(sole.pixels.subarray(i*4,i*4+4),i*4)
 if(n==1){mud=[];if(job.kind!=='wet')for(let y=121;y<=233;y+=8)for(let x=23;x<138;x+=8)if(radius(x,y)<.91&&(!guest||rough(x,y))&&(job.kind!=='side'||(job.right?x>78:x<78))&&(job.kind!=='rim'||y>170))mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
+if(n===1&&brief()&&!job.trail){
+ // Keep the sound areas of the hoof visible under the brush.
+ const lumps=[[[52,151],[103,174],[73,211]],[[47,148],[55,205],[111,192]],[[65,203],[99,218],[85,179]]][guest]
+ mud=mud.filter(([x,y])=>lumps.some(([a,b])=>dist(x,y,a,b)<29))
+}
 if(n===1&&job.trail){
- mud=mud.filter((_,i)=>i%(job.trail.mud?2:5)===0)
+ if(brief()&&crust.length){
+  mud=mud.filter(([x,y])=>crust.some(o=>dist(x,y,o.x,o.y)<31))
+ }else mud=mud.filter((_,i)=>i%(job.trail.mud?2:5)===0)
  if(!mud.length)mud.push([78,207,5])
 }
 c.ariaLabel=names[n]+' · '+(customText(true)||hints[n])
 }else{
-let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3><div class="countin"><b>사각사각, 톡톡</b><small>손질한 말과 600m 경주</small></div><span class="release">v0.2.1</span>':n==-1?selection():n==11?report:''
+let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3><div class="countin"><b>사각사각, 톡톡</b><small>손질한 말과 250m 경주</small></div><span class="release">v0.2.1</span>':n==-1?selection():n==11?report:''
 panel.innerHTML=title+'<button class="primary">'+(n==0?'말 만나기':n==-1?'손질 시작':'마구간으로')+'</button>'
 let b=$('#panel .primary')
 if(n==-1)selectButtons()
@@ -2019,12 +2137,17 @@ else box(a-1,b-1,3,3,'#ce8558')
 if(!done&&(i==turn||(!turn&&i==16)))target(a,b,mint)})
 if(!done){if(!down&&stage===4)blade(111,233);else blade(x,y-(quiet.matches?0:Math.round(speed*Math.sin(t/21))))}break
 case 6:
-clips.forEach(([a,b],i)=>{if(!hit[i]){oval(a,b,5,5,K);if(thickWall.has(i)){
+showCuts()
+clips.forEach(([a,b],i)=>{if(!hit[i]){
+ const len=Math.hypot(a-78,b-177)
+ wallPiece(a,b,(a-78)/len,(b-177)/len,thickWall.has(i)?11:8,'#aa653d')
+ oval(a,b,5,5,K);if(thickWall.has(i)){
  oval(a,b,7,7,K);oval(a,b,6,6,'#bb552e');box(a-3,b-3,7,2,W);box(a-3,b+1,7,2,W)
 }else{oval(a,b,4,4,P);box(a-1,b-1,3,3,W)}}})
 if(!done)for(let s of [-1,1]){line(x+s*Math.round(5-4*kick),y,x+s*6,y+6,steel,3);line(x+s*6,y+6,x-s*8,y+29,K,4);line(x+s*6,y+6,x-s*8,y+29,steel,2)}
 break
 case 7:
+showCuts()
 if(guest===1){drawRail(x,y);break}
 if(guest===2){
  zones.forEach(([a,b],i)=>{if(!hit[i]){let top=b-8+Math.floor(wear[i]*.79);line(a,top,a,b+8,W,2);sparkle(a,top,2)}else line(a,b-5,a,b+5,mint)})
@@ -2052,6 +2175,15 @@ if(!done){
  }
 }
 if(!phase&&snapped&&!done&&mismatch()<=3&&drag.gap<=rules.fit)for(let x of [44,112])sparkle(x,137,4)
+if(done&&!quiet.matches&&t<flash){
+ const age=bound((t-flash+750)/750)
+ g.save();g.globalAlpha=.65*(1-age)
+ for(let i=0;i<9;i++){
+  const [u,v]=edge(-1.8+i*.45)
+  oval(u+Math.sin(i+age*6)*5,v-age*(22+i),2+Math.round(age*5),3+Math.round(age*7),'#fff4d9')
+ }
+ g.restore()
+}
 if(done&&t<flash+700)for(let i=0;i<7;i++){let q=((t-flash+800)/20+i*11)%50;oval(78+(i%2?1:-1)*(38+5*Math.sin(q/7)),185-q,3,4,'#fff4d9')}
 break
 case 10:
@@ -2074,7 +2206,7 @@ box(0,0,156,12,K);box(0,1,156,9,B)
 for(let y=224;y<312;y+=15){box(0,y,156,15,'#834539');box(0,y,156,13,'#bd784e');box(0,y,156,1,P);for(let i=0;i<7;i++)box((y*i*5)%156,y+6,9,1,'#a85f41')}
 if(stage===11){
  if(route.length<10){
-  const z=route.length===4?.94:.59
+  const z=route.length<=4?.94:.77
   oval(78,221,Math.round(33*z),4,'#684131')
   paintFoal(0,quiet.matches?0:t,0,0,true,-.35,false,0,nextGuest())
   g.drawImage(mount,Math.round(78-56*z),Math.round(220-86*z),Math.round(112*z),Math.round(108*z))
@@ -2121,7 +2253,7 @@ if(guest===1&&(stage===6||stage===7)){
  if(list[i])point=[list[i][0]*(1-p)+list[j][0]*p,list[i][1]*(1-p)+list[j][1]*p+(stage===7?5:0)]
 }
 if(stage===3&&!phase&&stub>=0&&!hit[stub])point=[nails[stub][0],nails[stub][1]-p*17]
-if(stage===8&&phase)point=mismatch()<=1||Math.sign(errorAt(needWork()))===iron.direction?null:anvilPoint(needWork())
+if(stage===8&&phase)point=mismatch()<=1||(!brief()&&Math.sign(errorAt(needWork()))===iron.direction)?null:anvilPoint(needWork())
 if(guest===2&&stage===10&&!phase&&mate>=0)point=nails[mate]
 if(!point)return
 let [x,y]=point;x=Math.round(x);y=Math.round(y);icon(x,y,['..kk........','..kwk.......','..kwk.......','..kwkkk.....','..kwkwkkk...','..kwwwwkwkk.','kkkwwwwwwkwk','kwwwwwwwwwwk','.kwwwwwwwwwk','..kwwwwwwwk.','...kwwwwwwk.','....kkkkkk..'],{k:K,w:W})
@@ -2151,13 +2283,11 @@ key(141,291);icon(135,285,['.....k......','....kk..k...','...kkk...k..','kkkkkk.
 
 particles=particles.filter(p=>{let age=(t-p.t)/1000;if(age>.52)return false;let x=p.x+p.v*age,y=p.y-(p.lift||40)*age+145*age*age;box(x,y,2,2,p.col);if(p.col!=='#75432b'&&p.col!=='#a76537')box(x+2,y-1,1,2,W);return true})
 
-if(!paused)showPulse(t)
+if(!paused){drawScraps(t);showPulse(t)}
 if(done){if(!quiet.matches)for(let [x,y] of [[46,172],[108,184]])sparkle(x,y,2+Math.round(1.4*Math.sin(t*.005+x)))}
 else {
 if(stage===1&&down&&drag.clod&&!paused&&t-drag.since>=320){
- const o=drag.clod;drag.clod=null;o.broken=true
- mud=mud.filter(([a,b])=>dist(a,b,o.x,o.y)>28)
- sound('crumble',o.x);burst(o.x,o.y,'#995535',18);rememberTouch()
+ const o=drag.clod;drag.clod=null;breakClod(o)
  if(!mud.length&&crust.every(c=>c.broken))finish()
 }
 if(stage===6&&down&&drag.split!=null){
@@ -2172,7 +2302,7 @@ if(stage===6&&down&&drag.split!=null){
  }
 }
 if(stage==8&&!phase&&!down&&t>heatTime+500){heat=Math.max(0,heat-(t-heatTime-500)*.00025);heatTime=t-500}
-if(stage==8&&!phase&&down&&!paused){rubSound('fire',78,t);heat=Math.min(1,drag.heat+Math.max(0,t-drag.t)/[1250,820,1050][guest]);if(heat>=1){tip.hidden=true;help=false;phase=1;down=false;cycle=t;fadeTouch();sound('grain');refreshBench();$('h1').textContent='모루질'}}
+if(stage==8&&!phase&&down&&!paused){rubSound('fire',78,t);heat=Math.min(1,drag.heat+Math.max(0,t-drag.t)/(brief()?660:[1250,820,1050][guest]));if(heat>=1){tip.hidden=true;help=false;phase=1;down=false;cycle=t;fadeTouch();sound('grain');refreshBench();$('h1').textContent='모루질'}}
 if((first||help)&&!down&&!paused&&t>impact+350)finger(t)
 status(paused?'잠시 쉬어 갈게요':t<until?notice:prompt())}
 }
@@ -2183,7 +2313,7 @@ let i=nearest(list,x,y,stage==6?13:14)
 if(i<0){
  if(list.some(([a,b],j)=>hit[j]&&dist(x,y,a,b)<15))return
  miss('표시된 곳을 눌러요');return}
-if(stage===6&&splitWall(i))return
+if(stage===6){if(splitWall(i))return;chipAt(i,x,y)}
 order.push(i);strike(...list[i])
 hit[i]=1;burst(x,y,stage==6?P:W);respond(stage==6?'clip':'hammer',...list[i])
 if(hit.filter(Boolean).length==list.length){
@@ -2199,8 +2329,20 @@ if(rivulets.length){wetBrush(x,y,t,tapDown);break}
 if(job.kind==='hard'){
  const o=crust.find(c=>!c.broken&&dist(x,y,c.x,c.y)<15)
  if(o!==drag.clod){drag.clod=o;drag.since=t}
+ if(o&&brief()){
+  o.scrub=(o.scrub||0)+dist(x,y,drag.lastBrush,drag.brushY??y)
+  if(o.scrub>=26){breakClod(o);drag.clod=null}
+ }
+ drag.lastBrush=x;drag.brushY=y
 }else if(!guest)loosen(x,y,t)
 let before=mud.length;mud=mud.filter(([a,b])=>dist(x,y,a,b)>16)
+if(before-mud.length>=2&&(!drag.chunk||dist(x,y,...drag.chunk)>18)){
+ drag.chunk=[x,y];shed('clay',x,y,drag.ux||1,drag.uy||0)
+}
+if(brief()&&before>mud.length&&mud.length<=3&&crust.every(o=>o.broken)){
+ for(const [a,b] of mud)burst(a,b,'#75432b',3)
+ mud=[]
+}
 if(before!=mud.length){burst(x,y,'#75432b',Math.min(5,before-mud.length+1));rubSound('brush',x,t)}
 if(before===mud.length&&radius(x,y)<1.05&&!tapDown&&speed>.05)rubSound('brush',x,t,.38)
 if(before!==mud.length||radius(x,y)<1.14)drag.brushed=true
@@ -2254,6 +2396,7 @@ wear[i]+=Math.abs(step)
 rubSound('rasp',x,t);if(t-last>55){last=t;burst(x,y,G,2)}
 if(wear[i]>=17){respond(null,...zones[i]);hit[i]=1;burst(...zones[i],W,5);if(hit.filter(Boolean).length==zones.length)finish()}break}
 case 8:
+if(phase&&brief()){formIron(x,y,tapDown);break}
 if(!tapDown){if(!phase&&dist(x,y,78,171)>80){down=false;heatTime=t}break}
 if(!phase){if(dist(x,y,78,171)>77)down=false;else rubSound("fire",78,t)}
 else hammerIron(x,y,t)
@@ -2298,6 +2441,7 @@ if(!initial){
   }
   drag.dir=dir;drag.vertical=vertical
  }
+ drag.ux=x-a;drag.uy=y-b
  drag.v=Math.sign(x-a)
 }
 for(let j=1;j<=n&&down;j++)act(a+(x-a)*j/n,b+(y-b)*j/n,t,initial)
@@ -2317,6 +2461,7 @@ if(stage===1&&!drag.brushed){errors++;say("발굽 위로 쓸어 주세요",650)}
 if(active===0)hookPull=0
 if(stage===3&&drag.stub&&!hit[stub])say('금빛 못을 위로 끌어 뽑아요')
 if(stage==3&&phase&&shift>0){shift=0;say('화살표를 따라 당겨요')}
+if(stage===8&&phase&&brief())releaseIron()
 if(stage==8&&!phase)heatTime=clock()
 if(stage==10&&phase&&drag.nail>=0)say('못 끝을 조금 더 위로 밀어요');if(stage==9&&drag.grab){if(snapped){sx=sy=0;fitStamp=drag.gap<=rules.fit;fitScore=drag.gap<=9?3:drag.gap<=14?2:1
 if(mismatch()>3){

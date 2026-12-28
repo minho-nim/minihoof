@@ -20,7 +20,7 @@ with sync_playwright() as pw:
             for(let n=0;n<Math.round(seconds*90);n++)updateRide(ride,1/90)
             rideScene(ride.now)
           }
-          sim(2.94)
+          sim(.94)
         }""",i)
         tap.tap()
         ev('sim(.12)')
@@ -56,6 +56,6 @@ with sync_playwright() as pw:
             done,hits,misses,left,right,retreat=result
             assert done and left>=46 and right<=133 and retreat<.2
             if style!='idle':
-                assert hits>35 and misses==0
+                assert hits>14 and misses==0
     assert not errors,errors
     print('PASS three horses, delayed taps, camera')

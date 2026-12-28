@@ -9,11 +9,11 @@ STRATEGIES = """i=>{
   scores=Array(10).fill(mode==='rough'?1:3);gait=assess();startStage(12)
   const r=ride
   while(!r.done&&r.time<60){
-   const rest=mode==='paced'&&r.me.x<500&&r.energy<45&&r.me.step%7<3
+   const rest=mode==='paced'&&r.me.x>=125&&r.me.x<165
    if(mode==='spam'||(mode!=='idle'&&!rest&&r.time>=0&&r.time-r.lastTap>.36&&Math.abs(beatOffset(r))<.06))raceTap()
    updateRide(r,1/90)
   }
-  if(!r.done||r.photo.length!==5||Math.abs(r.photo[r.winner.i].x-600)>.001)throw Error("finish camera")
+  if(!r.done||r.photo.length!==5||Math.abs(r.photo[r.winner.i].x-250)>.001)throw Error("finish camera")
   r.paused=true
   return {mode,rank:place(r),time:r.me.finish,hits:r.hits,misses:r.misses,reserve:r.reserve}
  })
@@ -29,6 +29,7 @@ def check(page):
         stats=ev(STRATEGIES,horse)
         print(horse,[(s['mode'],s['rank'],round(s['time'],2)) for s in stats],flush=True)
         idle,timed,paced,spam,rough=stats
+        assert all(13 < s["time"] < 17 for s in stats)
         assert paced['rank']==1 and idle['rank']>1
         assert paced['time']<timed['time']<idle['time']<spam['time']
         assert timed['time']<rough['time'] and spam['misses']>0
@@ -54,7 +55,7 @@ def check(page):
     assert page.locator('.placing span').count()==5
     assert ev('document.documentElement.scrollWidth<=innerWidth')
     rec=ev('book[guest]')
-    assert rec['trail']['distance']==600 and rec['best600']==rec['trail']['seconds']
+    assert rec['trail']['distance']==250 and rec['best250']==rec['trail']['seconds']
     page.reload()
     page.locator('.primary').tap()
     page.wait_for_function('stage===-1')
