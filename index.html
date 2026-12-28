@@ -352,7 +352,7 @@ function foreground(scroll){
 const trailRules={
  pace:[60,63,70], // about 1.5 seconds of visible approach
  jump:[30,37,29], // clearance for a short jump
- safe:[.17,.12,.10], // landing grace in seconds
+ safe:[.14,.075,.06], // extra landing grace from level trimming
  load:.42, // one thumb hold reaches full extension
  min:30,max:60, // keep a ride short even after a long visit
  replace:60, // accumulated wear, reset by fitting a new shoe
@@ -376,10 +376,27 @@ function carryOver(i){
  if(!bits.length)bits.push('가벼운 먼지와 홈 손질')
  return {title:bits.join(' · '),steps,kind:p.mud?'hard':swap?'loose':'trail',trail:p,visit:book[i].visits,right:!!(p.jumps%2)}
 }
+// Only grade work done on this visit. A retained shoe keeps its fit.
+function stride(){
+ const grade=(steps,fallback)=>{
+  const taken=steps.filter(n=>route.includes(n))
+  return taken.length?Math.min(...taken.map(n=>scores[n-1])):fallback
+ }
+ const balance=grade([4,5,6,7],grade([1,2],2))
+ const fit=grade([8,9,10],job.trail?.fit??2)
+ const spring=balance-2, grip=fit-2
+ const drive=guest===2&&balance===3
+ return {balance,fit,drive,
+  height:trailRules.jump[guest]+(spring>0?[5,10,5][guest]:spring*3),
+  spanBase:.77+(guest===1?.08:0)+spring*(guest===1?.09:.045),
+  grace:.025+(balance-1)*trailRules.safe[guest]/2,
+  recovery:2.4+grip*1.1+(guest===2?1:0),
+  surge:[.04,.13,.24][fit-1]+(drive?.07:0),
+  push:[.31,.55,.98][fit-1]+(drive?.22:0)}
+}
 function initRide(){
  const duration=Math.min(trailRules.max,Math.max(trailRules.min,Math.round(careTime*2/3)))
- const fit=route.includes(9)?scores[8]:3
- const balance=route.includes(4)?scores[3]:route.includes(7)?scores[6]:2
+ const motion=stride(),{fit}=motion
  const speed=trailRules.pace[guest]*(.93+.035*gait+.012*fit)
  const course=[],choices=['log','mud','flowers','rock','brook','log','flowers','mud','rock','brook']
  let seed=(guest+2)*571+book[guest].visits*113
@@ -390,7 +407,7 @@ function initRide(){
   at+=speed*(1.77+rng()*.77)
  }
  const wear=route.includes(8)?0:job.trail?.wear||0
- ride={duration,speed,balance,fit,course,time:0,now:clock(),x:0,v:speed*(.45+.15*gait),step:0,h:0,
+ ride={duration,speed,...motion,course,time:0,now:clock(),x:0,v:speed*(.45+.15*gait),step:0,h:0,
   air:0,hold:null,paused:false,ended:false,slow:0,boost:0,lastLand:-5,fx:[],pressed:null,
   trail:{washed:0,mudSites:[],rockSites:[],mud:0,rock:0,brook:0,jumps:0,bumps:0,clean:0,wear},best:book[guest].best30||0,
   note:'',until:0,lastBeat:-1}
@@ -415,8 +432,8 @@ function lift(id){
  if(stage!==12||r.ended||r.paused||r.pressed!==id)return
  const power=bound((clock()-r.hold)/1000/trailRules.load)
  r.hold=r.pressed=null
- r.span=.77+.37*power+(guest===1?.08:0)
- r.peak=trailRules.jump[guest]+24*power
+ r.span=r.spanBase+.37*power
+ r.peak=r.height+24*power
  r.air=r.span;r.trail.jumps++;r.good=false;r.hit=false
  sound('release',49)
 }
@@ -461,14 +478,18 @@ function contactSite(r,sites){
   if(!sites.includes(id)){sites.push(id);break}
  }
 }
+function nextSpeed(r,v,dt,t=0){
+ const slow=t<r.slow
+ const top=r.speed*(slow?.57:t<r.boost?1+r.surge:1)
+ return v+(top-v)*Math.min(1,dt*(slow?8:r.recovery))
+}
 function jumpRange(r,charge){
- const span=.77+.37*charge+(guest===1?.08:0)
+ const span=r.spanBase+.37*charge
  // Predict the same horizontal recovery as the real jump, including a fading boost.
  let v=r.v,x=0
  for(let t=0;t<span;t+=1/30){
-  const dt=Math.min(1/30,span-t),slow=t<r.slow
-  const top=r.speed*(slow?.57:t<r.boost?1.14:1)
-  v+=(top-v)*Math.min(1,dt*(slow?8:1.5+.56*r.fit+(guest===2?1:0)))
+  const dt=Math.min(1/30,span-t)
+  v=nextSpeed(r,v,dt,t)
   x+=dt*v
  }
  return x
@@ -476,7 +497,8 @@ function jumpRange(r,charge){
 function resolveGround(r,o){
  const p=r.trail,k=o.kind
  o.used=true
- if(k==='flowers'){r.boost=1.1;return}
+ if(k==='flowers'){r.boost=Math.max(r.boost,1.1);return}
+ r.boost=0;r.kick=undefined
  if(r.air>0)r.hit=true
  if(k==='log'){
   r.slow=.95;p.bumps++;sound('wood',49);trailNote('통나무에 살짝 걸렸어요',P)
@@ -495,8 +517,7 @@ function resolveGround(r,o){
 function updateRide(r,dt){
  r.time+=dt
  r.slow=Math.max(0,r.slow-dt);r.boost=Math.max(0,r.boost-dt)
- const speed=r.speed*(r.slow?.57:r.boost?1.14:1)
- r.v+=(speed-r.v)*Math.min(1,dt*(r.slow?8:1.5+.56*r.fit+(guest===2?1:0)))
+ r.v=nextSpeed(r,r.v,dt)
  r.x+=dt*r.v
  r.step+=dt*r.v/[34,41,46][gait]
  if(r.time>=30&&!r.first30)r.first30=Math.round(r.x/10)
@@ -508,8 +529,12 @@ function updateRide(r,dt){
    r.lastLand=r.time
    sound('hoofLow',46)
    if(r.good&&!r.hit){
-    r.trail.clean++;r.boost=.56
-    sound('polish',48,.45)
+    r.trail.clean++;r.boost=r.push
+    if(r.fit===3||r.drive){
+     r.kick=r.time
+     if(r.trail.clean===1){r.note=r.fit===3?'딱 맞는 편자 · 가속!':'힘찬 뒷발 · 가속!';r.until=r.time+.85}
+    }
+    sound('polish',48,.2+.2*(r.fit-1))
     if(!quiet.matches)for(let i=0;i<5;i++)r.fx.push({x:r.x-6-i,y:223,at:r.time,col:'#f6ce87',i})
    }
   }
@@ -525,11 +550,12 @@ function updateRide(r,dt){
    continue
   }
   if(o.kind==='flowers'){if(r.h<1)resolveGround(r,o);continue}
-  const grace=trailRules.safe[guest]+.035*(r.balance-1)
-  // The hoof must clear the far edge too. Smooth trimming gives a little landing room.
-  const margin=Math.min(o.w*.4,r.v*grace)
-  if(r.h<height&&Math.abs(d)<=o.w/2-margin)resolveGround(r,o)
-  else if(d<=0&&r.h>=height)o.crossed=true
+  // Allow a level hoof to land on the far lip, never to run through the centre.
+  const margin=Math.min(o.w*.45,r.v*r.grace)
+  if(d<=0&&r.h>=height)o.crossed=true
+  if(o.crossed&&d<=-o.w/2+margin){
+   o.used=true;r.good=true
+  }else if(r.h<height&&d<=o.w/2-Math.min(3,o.w*.2))resolveGround(r,o)
  }
  if(!r.air){
   for(let i=0;i<4;i++){
@@ -545,6 +571,7 @@ function returnHome(r){
  p.wear=Math.min(100,p.wear+Math.round(r.x/100)+p.jumps*4-p.clean*3+p.bumps*7+p.rock*2)
  p.distance=Math.round(r.x/10)
  p.first30=r.first30||p.distance
+ p.fit=r.fit
  p.shoe=iron?.profile?.slice()||job.trail?.shoe||[0,0,0]
  const rec=book[guest]
  rec.best30=Math.max(r.best,p.first30);rec.trail=p
@@ -609,13 +636,22 @@ function rideScene(t){
  const charge=r.hold==null?0:bound((clock()-r.hold)/1000/trailRules.load)
  const z=.77,y=222-liftHeight+charge*2
  oval(cx,225,Math.round(21-liftHeight*.16),3,'#ac6942')
+ if(!quiet.matches&&!r.air&&r.kick!=null&&r.time-r.kick<r.push&&!settle){
+  // Paired glints travel back from the hoof with the ground.
+  for(let i=0;i<4;i++){
+   const f=((r.time-r.kick)*2.8+i/4)%1
+   const x=cx-8-f*40,y=221-i%2*4-5*f*f
+   box(x,y,Math.ceil((1-f)*7),1,i%2?W:G)
+   if(f<.35)box(x+2,y-1,1,3,W)
+  }
+ }
  const tv=r.time*1000
  const landing=quiet.matches?0:Math.sin(Math.PI*bound((r.time-r.lastLand)/.19))
  dashPose=settle===1?null:{gather:charge*.65,landing,paw:0,feet:[],jump:r.air?(1-settle)*Math.sin(Math.PI*r.air/r.span):0}
  horse(cx,y,z,settle===1&&!quiet.matches?t:tv,true,false,0,r.step+settle*.55,(1-settle)*Math.min(1,r.v/r.speed),-.36)
  dashPose=null
  if(charge>0){
-  const h=trailRules.jump[guest]+24*charge,l=jumpRange(r,charge)
+  const h=r.height+24*charge,l=jumpRange(r,charge)
   for(let j=2;j<11;j++){
    const f=j/10,x=48+l*f,y=222-4*h*f*(1-f)
    oval(x,y,2,2,K);oval(x,y,1,1,charge>=1?G:W)
@@ -635,10 +671,12 @@ function rideScene(t){
  set('#pathName',trailNames[zone])
  const o=r.course.find(o=>!o.used&&o.at>r.x)
  const eta=o?(o.at-r.x)/r.v:Infinity
- const ready=eta<.62&&eta>.19
+ // Call for release according to this horse’s arc and the obstacle width.
+ const lead=o?o.w/(2*r.v):0
+ const ready=eta<r.spanBase+.37*charge-Math.max(.11,lead-r.grace+.05)&&eta>Math.max(.16,lead+.025)
  const washing=o?.kind==='brook'&&r.trail.mud&&eta<1.35
  const cue=eta>1.35?'':washing?'그대로 건너면 흙이 씻겨요':o.kind==='flowers'?'':o.tall?'높은 통나무 · 꾹 눌러요':({log:'통나무',rock:'자갈',mud:'진흙',brook:'개울'})[o.kind]+(ready?' · 지금 톡!':' 앞이에요')
- set('.rideNote',r.hold!=null?(ready?'지금 떼세요':charge>=1?'손을 떼면 큰 점프':'힘을 모으는 중'):r.air?'':cue||(r.time<r.until?r.note:r.time<2?['천천히 출발해요','가벼운 발걸음','힘찬 발걸음'][gait]:''))
+ set('.rideNote',r.hold!=null?(ready?'지금 떼세요':charge>=1?'손을 떼면 큰 점프':'힘을 모으는 중'):r.air?'':cue||(r.time<r.until?r.note:r.time<2?(r.balance===3?['고른 발굽 · 사뿐한 착지','고른 발굽 · 높은 점프','고른 발굽 · 착지 후 가속'][guest]:r.fit===3?'맞춤 편자 · 착지 후 가속':'천천히 몸을 풀어요'):''))
  set('#jump',r.air?'점프':r.hold!=null?'손을 떼서 점프':washing?'점프하면 물을 피해요':o?.tall&&eta<1.35?'큰 점프 · 꾹':o&&o.kind!=='flowers'&&ready?'지금 톡!':'톡 점프 · 꾹 눌렀다 떼기')
 }
 
