@@ -83,9 +83,9 @@ h1{font-size:5.4cqw}
 #panel.runout .trip{position:absolute;display:flex;align-items:center;justify-content:space-around;top:3%;left:4%;width:76%;height:6.5%;font-weight:bold;font-size:4cqw;color:#fff2c8;background:#253e40;border:2px solid #412633;box-shadow:0 1cqw #412633}
 #panel .trip b{color:#ffd572;font-size:5cqw}
 #panel.runout #holdRun{width:14%;background:#ffedbd;color:#392432;font-size:5cqw;border:2px solid #412633;box-shadow:0 1cqw #412633}
-#panel.runout button:is(#rideAudio,#jump,.primary,#same,#resume){top:auto;bottom:4%;height:7.6%;border:3px solid #392432;box-shadow:inset 0 -1.2cqw #e49c60,0 1cqw #392432;background:#ffedbd;color:#392432;padding-bottom:1cqw}
-#panel.runout #jump{width:68%;font-size:4.6cqw;background:#ffcf65}
-#panel.runout #jump.landingTap,#panel.runout #jump:active{background:#9be5bf}
+#panel.runout button:is(#rideAudio,#paceTap,.primary,#same,#resume){top:auto;bottom:4%;height:7.6%;border:3px solid #392432;box-shadow:inset 0 -1.2cqw #e49c60,0 1cqw #392432;background:#ffedbd;color:#392432;padding-bottom:1cqw}
+#panel.runout #paceTap{width:68%;font-size:4.6cqw;background:#ffcf65}
+#panel.runout #paceTap.onBeat,#panel.runout #paceTap:active{background:#9be5bf}
 #panel.runout #rideAudio{left:4%;width:22%}
 #panel.runout .rideNote{position:absolute;top:14%;left:0;width:100%;font-size:5.2cqw;font-weight:bold;color:#372336;text-shadow:0 2px #ffeaba}
 #panel.runout #resume{bottom:50%;width:60%;left:20%;font-size:5cqw}
@@ -99,6 +99,20 @@ h1{font-size:5.4cqw}
 #panel.runout .trip #timeLeft{color:#aaf0cd}
 
 #panel .release{position:absolute;right:3%;bottom:1.3%;color:#fff1cb;font:700 3.2cqw monospace;text-shadow:0 1px #392432}
+#panel.runout .reserve[hidden]{display:none}
+#panel.runout .reserve span{color:inherit;letter-spacing:0}
+#panel.runout .reserve{box-sizing:border-box;background:#253e40;padding:1.3cqw 2cqw;border:2px solid #392432;position:absolute;bottom:13.6%;left:5%;width:90%;display:flex;gap:3%;align-items:center;justify-content:space-between;color:#fff2c8;font:bold 4cqw sans-serif;text-shadow:0 2px #392432}
+.reserve i{flex:1;height:2.3cqw;background:linear-gradient(to right,#97ebc2 var(--fuel),#253e40 var(--fuel));border:2px solid #392432}
+.reserve em{font-style:normal}
+#panel.runout #paceTap:before,#panel.runout #paceTap:after{content:'';position:absolute;top:30%;height:32%;width:4%;background:#723b36}
+#panel.runout #paceTap:before{left:calc(3% + 11% * var(--beat))}
+#panel.runout #paceTap:after{right:calc(3% + 11% * var(--beat))}
+#panel.runout #paceTap.onBeat{background:#97ebc2;box-shadow:inset 0 -1.2cqw #4baf8a,0 1cqw #392432}
+.placing{margin:2cqw 0;text-align:left}
+.placing span{display:block;padding:1.25cqw 4cqw;font-size:4.3cqw}
+.placing i{float:right;font-style:normal}
+.placing .mine{background:#ffcf65;color:#392432}
+#panel.runout .rideNote{font-size:4.6cqw}
 </style>
 <main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><section id=panel></section></main><script>
 let $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),K='#392432',W='#fff1c5',B='#b85732',D='#803833',P='#e89762',G='#ffc452',R=Math.random;
@@ -137,7 +151,7 @@ function pigment(c){
  if(!colorMemo.has(c))colorMemo.set(c,(0xff000000|parseInt(c.slice(5),16)<<16|parseInt(c.slice(3,5),16)<<8|parseInt(c.slice(1,3),16))>>>0)
  return colorMemo.get(c)
 }
-function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=guest){
+function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=guest,colors=null){
  const C=Math.cos(yaw),S=Math.sin(yaw),tau=2*Math.PI
  const round=Math.round,cos=Math.cos,sin=Math.sin
  const {coat,shade,mane}=herd[horseId]
@@ -147,7 +161,8 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=gues
  ['#96667b','#734e61','#3c2b43','#a35345','#ffd080','#412f40','#d57875']
  ][horseId]
  const palette=(...cols)=>cols.map(pigment)
- const fur=palette(deep,shade,coat,half,light),hair=palette(lock,lock,mane,mane,gloss)
+ const fur=colors?palette(...colors.slice(0,5)):palette(deep,shade,coat,half,light)
+ const hair=colors?palette(colors[5],colors[5],colors[6],colors[6],colors[7]):palette(lock,lock,mane,mane,gloss)
  const socks=palette('#a68371','#dcb797','#ffebc6','#fff4d6','#fffbe6')
  const hoof=palette(K,K,'#463044','#5d4350','#755562')
  const flat=c=>{let p=pigment(c);return [p,p,p,p,p]}
@@ -349,18 +364,8 @@ function foreground(scroll){
   }
  }
 }
-// Course units are canvas pixels. Simulation time stops when the tab is hidden.
-const trailRules={
- pace:[60,63,70], // about 1.5 seconds of visible approach
- jump:[30,37,29], // clearance for a short jump
- safe:[.14,.075,.06], // extra landing grace from level trimming
- load:.42, // one thumb hold reaches full extension
- min:30,max:60, // keep a ride short even after a long visit
- replace:60, // accumulated wear, reset by fitting a new shoe
- widths:{mud:23,brook:28,rock:17,log:12,flowers:20}
-}
-let ride=null,careTime=0,careTick=0
-const trailNames=['꽃바람 언덕','버들 개울','노을 목장']
+const trailRules={replace:60}
+let ride=null
 function carryOver(i){
  const p=book[i].trail
  if(!p)return null
@@ -372,10 +377,9 @@ function carryOver(i){
  if(p.mud)bits.push('진흙 '+Math.min(3,p.mud)+'곳')
  if(p.rock)bits.push('돌 '+Math.min(3,p.rock)+'개')
  if(p.bumps&&!swap&&bits.length<3)bits.push('갈라진 벽')
- if(p.bumps&&!swap&&bits.length<3)bits.push('갈라진 벽')
  if(swap)bits.push('편자 교체')
  if(!bits.length)bits.push('가벼운 먼지와 홈 손질')
- return {title:bits.join(' · '),steps,kind:p.mud?'hard':swap?'loose':'trail',trail:p,visit:book[i].visits,right:!!(p.jumps%2)}
+ return {title:bits.join(' · '),steps,kind:p.mud?'hard':swap?'loose':'trail',trail:p,visit:book[i].visits,right:!!((p.rank??p.jumps)%2)}
 }
 // Only grade work done on this visit. A retained shoe keeps its fit.
 function stride(){
@@ -393,105 +397,81 @@ function stride(){
  const fit=renewed?Math.min(grade([8,9,10],2),gap>1?2:3):job.trail?.fit??2
  const feel=tender?'분홍빛 바닥 · 조심조심':uneven?'양쪽 높이가 달라요':fit===1||gap>1?'편자가 조금 떠요':
   renewed&&job.trail?.wear>=trailRules.replace&&fit===3?'새 편자 · 가벼운 걸음':
-  balance===3?['고른 발굽 · 안정된 착지','고른 발굽 · 가벼운 도약','고른 발굽 · 힘찬 걸음'][guest]:
+  balance===3?['안정적인 보폭','가벼운 출발','힘찬 걸음'][guest]:
   fit===3?'꼭 맞는 편자 · 고른 걸음':'천천히 몸을 풀어요'
- const spring=balance-2, grip=fit-2
- const drive=guest===2&&balance===3
- return {balance,fit,drive,feel,tender,
-  height:trailRules.jump[guest]+(spring>0?[5,10,5][guest]:spring*3),
-  spanBase:.77+(guest===1?.08:0)+spring*(guest===1?.09:.045),
-  grace:.025+(balance-1)*trailRules.safe[guest]/2,
-  recovery:2.4+grip*1.1+(guest===2?1:0),
-  surge:[.04,.13,.24][fit-1]+(drive?.07:0),
-  push:[.31,.55,.98][fit-1]+(drive?.22:0)}
+ return {balance,fit,feel,tender}
 }
+// Metres and seconds. All runners share the same fixed finish line.
+const raceRules={length:600,gate:3,launch:.34,window:.136,turn:240,straight:500,photo:585,
+ styles:['지구력','선행','추입'],cost:[2.15,2.9,2.55],
+ // Early, cruising, home stretch. A strong start costs Gu-reum a slower finish.
+ pace:[[16.35,16.6,17],[17.65,16.35,16.15],[15.75,16.4,18.4]],
+ rivals:[[17.9,16.8,16.65],[16.55,17.32,17.8],[17.3,16.95,17.45],[16.5,16.8,18.95]]}
+const silks=['#cc4142','#396ca7','#ffd14f','#18876d','#a44983']
+const fieldNames=['단풍','하늘','','솔잎','자두']
+const positions=r=>[...r.field].sort((a,b)=>a.finish!=null&&b.finish!=null?a.finish-b.finish:b.x-a.x)
+const place=r=>positions(r).indexOf(r.me)+1
+const bend=x=>soft((x-raceRules.turn)/65)*soft((raceRules.straight-x)/65)
 function initRide(){
- const duration=Math.min(trailRules.max,Math.max(trailRules.min,Math.round(careTime*2/3)))
- const motion=stride(),{fit}=motion
- if(motion.tender)gait=0
- else if(motion.balance<3||fit<2)gait=Math.min(gait,1)
- const speed=trailRules.pace[guest]*(.93+.035*gait+.012*fit)*(motion.tender?.88:1)
- const course=[],choices=['log','mud','flowers','rock','brook','log','flowers','mud','rock','brook']
- let seed=(guest+2)*571+book[guest].visits*113
- const rng=()=>((seed=seed*16807%2147483647)/2147483647)
- for(let at=155,k=0;at<speed*duration-48;k++){
-  const kind=k===0?'log':choices[(k+book[guest].visits*3+guest)%choices.length]
-  course.push({at,kind,w:trailRules.widths[kind],tall:kind==='log'&&k>4&&rng()>.55})
-  at+=speed*(1.77+rng()*.77)
- }
+ const motion=stride()
+ const field=fieldNames.map((name,i)=>{
+  const lane=i>2?i-1:i
+  return {i,name:name||current().name,x:0,v:0,step:i*.14,finish:null,
+   form:.18*Math.sin((book[guest].visits+1)*13+i*5+guest),
+   pace:i===2?raceRules.pace[guest]:raceRules.rivals[lane]}
+ })
  const wear=route.includes(8)?0:job.trail?.wear||0
- ride={duration,speed,...motion,course,time:0,now:clock(),x:0,v:speed*(.45+.15*gait),step:0,h:0,
-  chain:0,bonus:0,final:false,air:0,hold:null,paused:false,ended:false,slow:0,boost:0,lastLand:-5,fx:[],pressed:null,
-  trail:{washed:0,mudSites:[],rockSites:[],mud:0,rock:0,brook:0,taps:0,bestChain:0,jumps:0,bumps:0,clean:0,wear},best:book[guest].best30||0,
-  note:'',until:0,lastBeat:-1}
- panel.innerHTML='<div class="trip"><b id="meters"></b><span id="pathName"></span><span id="timeLeft"></span></div><button id="holdRun" aria-label="일시정지">Ⅱ</button><button id="rideAudio"></button><div class="rideNote" aria-live="polite"></div><button id="jump">톡 점프 · 꾹 눌렀다 떼기</button>'
- c.ariaLabel=current().name+' 달리기. 화면을 짧게 눌렀다 떼면 점프, 길게 누르면 큰 점프. 발이 닿을 때 한 번 더 톡 누르면 가속'
- const j=$('#jump')
- j.onpointerdown=beginLeap;j.onpointerup=endLeap
- j.onpointercancel=cancelLeap;j.onlostpointercapture=cancelLeap
- j.onclick=e=>{if(!e.detail&&ride.hold==null){press('key');lift('key')}}
+ ride={...motion,field,me:field[2],time:-raceRules.gate,now:clock(),energy:100,
+  chain:0,hits:0,misses:0,maxChain:0,beat:-1,lastTap:-10,lastSound:-1,
+  boost:0,started:false,paused:false,ended:false,done:false,flash:-10,
+  note:'',until:-5,wear,stills:new Map(),lastRank:3}
+ panel.innerHTML='<div class="trip"><b id="meters"></b><span id="pathName"></span><span id="timeLeft"></span></div><button id="holdRun" aria-label="일시정지">Ⅱ</button><button id="rideAudio"></button><div class="rideNote" aria-live="polite"></div><div class="reserve"><span id="fuel"></span><i></i><em id="combo"></em></div><button id="paceTap">출발 대기</button>'
+ c.ariaLabel='600m 경마 · 3번 '+current().name+'. 출발 신호에 톡, 이후 발굽 박자에 맞춰 톡. 쉬면 체력이 회복돼요.'
+ const j=$('#paceTap')
+ j.onpointerdown=racePress
+ j.onclick=e=>{if(!e.detail)raceTap()}
  $('#holdRun').onclick=pauseRide
  const music=$('#rideAudio')
  const label=()=>music.textContent=muted?'소리 켜기':'소리 끄기'
  music.onclick=()=>{toggleAudio();label()};label()
 }
-// One attempt per descent. A landing press never arms another jump.
-const earlyTap=.14,lateTap=.13
-function landingWindow(r){
- return r.good&&!r.hit&&r.air<=earlyTap&&(r.air>0||r.time-r.lastLand<=lateTap)
-}
-function pushOff(r){
- if(r.awarded||!r.good||r.hit||r.air||r.final)return
- r.awarded=true
- r.chain++;r.trail.taps++
- r.trail.bestChain=Math.max(r.chain,r.trail.bestChain)
- r.bonus=.65+.1*Math.min(3,r.chain)
- r.kick=r.time
- r.note=r.chain===1?'힘차게 톡!':r.chain+'연속 · 톡!'
- r.until=r.time+.65
- sound('pushOff',54)
- if(!quiet.matches)for(let i=0;i<9;i++)r.fx.push({x:r.x+3-i*2,y:222,at:r.time,col:i%2?W:G,i})
-}
-function press(id){
+function racePress(e){if(e.isPrimary&&e.button===0)raceTap()}
+function raceNote(r,n,length=.72){r.note=n;r.until=r.time+length}
+function beatOffset(r){return (r.me.step-Math.round(r.me.step))*10/Math.max(10,r.me.v)}
+function raceTap(){
  const r=ride
- if(stage!==12||r.ended||r.paused||r.hold!=null||r.final)return
- if(r.air>0){
-  if(r.air<=r.span/2&&!r.tried){r.tried=true;r.onBeat=r.air<=earlyTap}
+ if(stage!==12||!r||r.ended||r.paused||r.me.finish!=null||r.time-r.lastTap<.105)return
+ audio()
+ r.lastTap=r.time
+ if(r.time<0)return
+ if(r.time<.55){
+  if(!r.started&&r.time<=raceRules.launch){
+   r.started=true;r.me.v+=4;r.boost=1.6;r.flash=r.time
+   sound('pushOff',54);raceNote(r,'힘찬 출발!',.9)
+  }
   return
  }
- if(landingWindow(r)){
-  if(!r.tried){r.tried=true;pushOff(r)}
-  return
+ const beat=Math.round(r.me.step)
+ if(r.energy<5){raceNote(r,r.reserve==null?'잠깐 쉬어 가요':'마지막 힘을 다해요');return}
+ if(beat!==r.beat&&Math.abs(beatOffset(r))<=raceRules.window){
+  r.beat=beat;r.chain++;r.hits++;r.maxChain=Math.max(r.maxChain,r.chain)
+  r.energy=Math.max(0,r.energy-raceRules.cost[guest])
+  r.boost=.67;r.flash=r.time;sound('pushOff',54)
+ }else{
+  r.chain=0;r.misses++;r.boost=0;r.energy=Math.max(0,r.energy-4)
+  raceNote(r,'한 박자 쉬어요',.44)
  }
- r.hold=clock();r.pressed=id;audio();sound('pick',48)
 }
-function lift(id){
- const r=ride
- if(stage!==12||r.ended||r.paused||r.pressed!==id)return
- const power=bound((clock()-r.hold)/1000/trailRules.load)
- r.hold=r.pressed=null
- r.span=r.spanBase+.37*power
- r.peak=r.height+24*power
- r.tried=r.onBeat=r.awarded=false
- r.air=r.span;r.trail.jumps++;r.good=false;r.hit=false
- sound('release',49)
-}
-function beginLeap(e){
- if(!e.isPrimary||e.button!==0)return
- press(e.pointerId)
- if(ride.pressed===e.pointerId)e.currentTarget.setPointerCapture(e.pointerId)
-}
-function endLeap(e){lift(e.pointerId)}
-function cancelLeap(e){if(ride&&ride.pressed===e.pointerId)ride.pressed=ride.hold=null}
 function pauseRide(){
- if(stage!==12||!ride||ride.ended)return
  const r=ride
- r.paused=!r.paused;r.pressed=r.hold=null;r.now=clock()
+ if(stage!==12||!r||r.ended)return
+ if(r.done)return
+ r.paused=!r.paused;r.now=clock()
  $('#holdRun').textContent=r.paused?'▶':'Ⅱ'
- $('#holdRun').ariaLabel=r.paused?'계속 달리기':'일시정지'
- $('#jump').disabled=r.paused
+ $('#holdRun').ariaLabel=r.paused?'계속 경주':'일시정지'
+ $('#paceTap').disabled=r.paused
  if(r.paused){
-  panel.insertAdjacentHTML('beforeend','<button id="resume">다시 달리기 ▶</button>')
+  panel.insertAdjacentHTML('beforeend','<button id="resume">계속 달리기 ▶</button>')
   $('#resume').onclick=pauseRide
  }else $('#resume')?.remove()
 }
@@ -501,255 +481,265 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveTrail(
 window.addEventListener('keydown',e=>{
  if(stage!==12||ride.ended)return
  if(e.code==='Escape'&&!e.repeat)pauseRide()
- if(e.code==='Space'&&e.target!==$('#resume')){e.preventDefault();if(!e.repeat)press('key')}
+ if(e.code==='Space'&&!e.target.matches('#resume,#holdRun,#rideAudio')){
+  e.preventDefault();if(!e.repeat)raceTap()
+ }
 })
-window.addEventListener('keyup',e=>{if(stage===12&&e.code==='Space'){e.preventDefault();lift('key')}})
-function trailNote(note,col){
- const r=ride
- r.note=note;r.until=r.time+1.12
- if(!quiet.matches)for(let i=0;i<8;i++)r.fx.push({x:r.x+10-i*2,y:220-r.h,at:r.time,col,i})
-}
-function contactSite(r,sites){
- // Rotate the impact according to the footfall; overlapping spots share a cap.
- const first=Math.floor(r.step*3)%3
- for(let j=0;j<3;j++){
-  const id=(first+j)%3
-  if(!sites.includes(id)){sites.push(id);break}
- }
-}
-function nextSpeed(r,v,dt,t=0){
- const slow=t<r.slow
- const sprint=r.final?(r.tender?.06:.34)*soft((r.time+t-r.duration+5)/1.35):0
- const extra=t<r.bonus?.11+.045*Math.min(r.chain,3):0
- const kick=(t<r.boost?r.surge:0)+extra
- const top=r.speed*(slow?.57:1+Math.max(sprint,r.tender?Math.min(kick,.06):kick))
- return v+(top-v)*Math.min(1,dt*(slow?8:r.recovery))
-}
-function jumpRange(r,charge){
- const span=r.spanBase+.37*charge
- // Predict the same horizontal recovery as the real jump, including a fading boost.
- let v=r.v,x=0
- for(let t=0;t<span;t+=1/30){
-  const dt=Math.min(1/30,span-t)
-  v=nextSpeed(r,v,dt,t)
-  x+=dt*v
- }
- return x
-}
-function resolveGround(r,o){
- const p=r.trail,k=o.kind
- o.used=true
- if(k==='flowers'){r.boost=Math.max(r.boost,1.1);return}
- r.chain=r.bonus=r.boost=0;r.kick=undefined
- if(r.air>0)r.hit=true
- if(k==='log'){
-  r.slow=.95;p.bumps++;sound('wood',49);trailNote('통나무에 살짝 걸렸어요',P)
- }else{
-  if(k==='brook'&&p.mud){
-   p.mud--;if(p.mud<3)p.mudSites.pop();p.washed++;p.brook++;r.slow=.24
-   sound('drop',50);trailNote('진흙 한 덩이가 씻겼어요','#82e5f1')
-   return
-  }
-  if(k==='rock'||k==='mud')contactSite(r,p[k+'Sites'])
-  p[k]++;r.slow=k==='rock'?.42:.62
-  sound(k==='brook'?'drop':k==='rock'?'stone':'crumble',50)
-  trailNote(({mud:'진흙이 묻었어요',rock:'작은 돌이 끼었어요',brook:'발굽이 젖었어요'})[k],k==='brook'?'#82e5f1':k==='mud'?'#8a4935':steel)
- }
-}
 function updateRide(r,dt){
+ if(r.ended||r.paused||r.done)return
+ const prev=r.time
  r.time+=dt
- const left=r.duration-r.time
- // Stop feeding new hazards before the straight. Cull only beyond the camera.
- if(left<=7.6&&!r.closing){
-  r.closing=true
-  r.course=r.course.filter(o=>o.at-r.x<=126)
+ if(r.time<0){
+  if(Math.ceil(-prev)!==Math.ceil(-r.time))sound('pick',78)
+  return
  }
- if(left<=5&&!r.final){
-  r.final=true;r.course=[];r.hold=r.pressed=null;r.slow=0
- }
- r.bonus=Math.max(0,r.bonus-dt)
- if(!r.air&&r.time-r.lastLand>lateTap&&!r.awarded)r.chain=0
- r.slow=Math.max(0,r.slow-dt);r.boost=Math.max(0,r.boost-dt)
- r.v=nextSpeed(r,r.v,dt)
- r.x+=dt*r.v
- r.step+=dt*r.v/[34,41,46][gait]
- if(r.time>=30&&!r.first30)r.first30=Math.round(r.x/10)
- if(r.air>0){
-  r.air=Math.max(0,r.air-dt)
-  const f=r.air/r.span
-  r.h=4*f*(1-f)*r.peak
-  if(!r.air){
-   r.lastLand=r.time
-   sound('hoofLow',46)
-   if(r.good&&!r.hit&&!r.final){
-    r.trail.clean++;r.boost=r.push
-    if(r.fit===3||r.drive){
-     r.kick=r.time
-     if(r.trail.clean===1){r.note=r.fit===3?'딱 맞는 편자 · 가속!':'힘찬 뒷발 · 가속!';r.until=r.time+.85}
-    }
-    if(r.onBeat)pushOff(r)
-    else sound('polish',48,.2+.2*(r.fit-1))
-    if(!quiet.matches)for(let i=0;i<5;i++)r.fx.push({x:r.x-6-i,y:223,at:r.time,col:'#f6ce87',i})
-   }
+ if(prev<0){sound('wood',78);dt=r.time}
+ const m=r.me,home=m.x>=raceRules.straight
+ if(home&&r.reserve==null)r.reserve=r.energy
+ r.boost=Math.max(0,r.boost-dt)
+ if(m.step>r.beat+1.32)r.chain=0
+ if(m.finish==null)r.energy=bound((r.energy+dt*(home?-2:r.boost>0?.32:5))/100)*100
+ for(const f of r.field){
+  const [early,mid,late]=f.pace
+  const curve=bend(f.x)
+  let goal=mid+(early-mid)*soft((190-f.x)/90)+(late-mid)*soft((f.x-470)/55)
+  if(f===m){
+   goal-=curve*(.35+(3-r.balance)*.53+(3-r.fit)*.39)
+   goal-=(3-r.fit)*.14+(3-r.balance)*.11+(r.tender?.65:0)
+   if(r.boost>0)goal+=1.32+Math.min(r.chain,5)*.105
+   if(home)goal+=r.reserve*.024
+   if(r.energy<14)goal-=(14-r.energy)*.11
+  }else goal+=f.form+.26*Math.sin(f.x/47+f.i)-curve*.56
+  f.v+=(goal-f.v)*Math.min(1,dt*(r.time<2?1.55:2.65))
+   f.x+=dt*f.v;f.step+=dt*f.v/10
+  if(f.finish==null&&f.x>=raceRules.length){
+   f.finish=r.time-(f.x-raceRules.length)/(f.v||1)
+
   }
  }
- for(const o of r.course){
-  if(o.used)continue
-  const d=o.at-r.x
-  if(d>o.w/2)break
-  const height=o.kind==='log'?(o.tall?32:13):o.kind==='flowers'?1:3
-  if(d<-o.w/2){
-   o.used=true
-   if(o.crossed&&r.air>0)r.good=true
-   continue
-  }
-  if(o.kind==='flowers'){if(r.h<1)resolveGround(r,o);continue}
-  // Allow a level hoof to land on the far lip, never to run through the centre.
-  const margin=Math.min(o.w*.45,r.v*r.grace)
-  if(d<=0&&r.h>=height)o.crossed=true
-  if(o.crossed&&d<=-o.w/2+margin){
-   o.used=true;r.good=true
-  }else if(r.h<height&&d<=o.w/2-Math.min(3,o.w*.2))resolveGround(r,o)
+ // Resolve crossings only after all five sub-frame times have been calculated.
+ if(!r.winner&&r.field.some(f=>f.finish!=null)){
+  r.winner=positions(r)[0]
+  const elapsed=r.time-r.winner.finish
+  r.photo=r.field.map(f=>({...f,x:f.x-elapsed*f.v,step:f.step-elapsed*f.v/10}))
+  sound('seat',78)
  }
- if(!r.air){
-  for(let i=0;i<4;i++){
-   const ph=footPhase(i),beat=Math.floor(r.step-ph)*1000+Math.round(ph*1000)
-   if(beat>r.lastBeat&&r.time-r.lastLand>.11){r.lastBeat=beat;sound(i<2?'hoofLow':'hoofHigh',48)}
-  }
+ const beat=Math.floor(m.step*2)
+ if(beat!==r.lastSound&&m.finish==null){
+  r.lastSound=beat;sound(beat%2?'hoofHigh':'hoofLow',48)
  }
+ const rank=place(r)
+ if(rank<r.lastRank&&r.time>2&&m.finish==null)raceNote(r,rank===1?'선두로!':rank+'위로 추월!')
+ r.lastRank=rank
+ if(r.field.every(f=>f.finish!=null))r.done=true
 }
 function returnHome(r){
- if(r.ended)return
- r.ended=true;r.pressed=r.hold=null;r.arrived=clock()
- const p=r.trail
- p.wear=Math.min(100,p.wear+Math.round(r.x/100)+p.jumps*4-p.clean*3+p.bumps*7+p.rock*2)
- p.distance=Math.round(r.x/10)
- p.first30=r.first30||p.distance
- p.fit=r.fit
- p.shoe=iron?.profile?.slice()||job.trail?.shoe||[0,0,0]
- const rec=book[guest]
- rec.best30=Math.max(r.best,p.first30);rec.trail=p
+ if(r.ended||!r.done)return
+ r.ended=true
+ const order=positions(r),rank=place(r),rec=book[guest]
+ const tired=r.energy<16||r.misses>=6
+ const dirt=tired?3:rank>2?2:1
+ const site=(guest+rec.visits+rank)%3
+ const p={rank,distance:raceRules.length,seconds:r.me.finish,taps:r.hits,bestChain:r.maxChain,
+  mud:dirt,mudSites:Array.from({length:dirt},(_,j)=>(site+j)%3),
+  rock:tired?1:0,rockSites:tired?[site]:[],bumps:r.balance===1||tired?1:0,brook:0,
+  wear:Math.min(100,r.wear+22+(3-r.fit)*4+Math.min(16,r.misses*2)+(tired?7:0)),
+  fit:r.fit,shoe:iron?.profile?.slice()||job.trail?.shoe||[0,0,0]}
+ rec.trail=p
+ rec.best600=Math.min(rec.best600||Infinity,p.seconds)
  report=summary()
  const next=requestFor(guest)
- panel.innerHTML='<div class="homeSlip"><b>'+current().name+'와 '+p.distance+' m</b><small>첫 30초 '+p.first30+' m　·　최고 '+rec.best30+' m</small><small>점프 '+p.jumps+'번　·　사뿐한 착지 '+p.clean+'번</small><small>착지 톡 '+p.taps+'번　·　최고 '+p.bestChain+'연속</small><strong>다음 손질 · '+next.steps.length+'단계</strong><small>'+next.title+'</small><small>편자 마모 '+p.wear+'%'+(stored?'':' · 저장 실패')+'</small></div><button id="same">'+current().name+' 다시 손질</button><button class="primary">손질 결과 ›</button>'
+ panel.innerHTML='<div class="homeSlip"><b>3번 '+r.me.name+' · '+rank+'위</b><small>600m　'+p.seconds.toFixed(2)+'초 · 최고 '+rec.best600.toFixed(2)+'초</small><div class="placing">'+order.map((f,i)=>'<span class="'+(f===r.me?'mine':'')+'">'+(i+1)+'위　'+f.name+'<i>'+f.finish.toFixed(2)+'초</i></span>').join('')+'</div><small>최고 '+p.bestChain+'연속 · 편자 마모 '+p.wear+'%</small><strong>다음 손질 · '+next.steps.length+'단계</strong><small>'+next.title+(stored?'':' · 저장 실패')+'</small></div><button id="same">'+r.me.name+' 다시 손질</button><button class="primary">손질 결과 ›</button>'
  $('#same').onclick=()=>pickGuest(guest)
  $('#panel .primary').onclick=()=>startStage(11)
 }
-function terrain(o,x){
- const y=222,w=o.w
- if(o.kind==='log'){
-  const n=o.tall?3:1
-  for(let i=0;i<n;i++){
-   const h=y-i*10
-   box(x-6,h-7,15,12,K);box(x-5,h-6,13,10,'#8b4831');box(x-4,h-5,11,2,'#c37d47')
-   oval(x-3,h,6,6,K);oval(x-3,h,5,5,'#ffd68e');oval(x-3,h,3,3,'#b96138');box(x-4,h-1,2,2,G)
+// The horizontal coordinate tracks the nose, including on the finish camera.
+function raceCamera(r){
+ const sorted=positions(r),lead=sorted[0].x,back=sorted[4].x
+ const wide=bend(lead),home=soft((lead-490)/36)
+ const lock=soft((lead-558)/31)
+ const zoom=quiet.matches?.86:.76+.19*soft(lead/80)-.13*wide+.09*home
+ const scale=Math.min(3.65*zoom,77/Math.max(1,lead-back))
+ const focus=.12*r.me.x+.88*(lead+back)/2
+ const pan=focus*scale-91
+ const fixed=Math.min(4.4,74/Math.max(1,r.gapAtLine||lead-back))
+ if(lock===1&&!r.gapAtLine)r.gapAtLine=lead-back
+ return {zoom,wide,home,lock,ground:Math.min(lead,589)*3.4-91,scale:scale*(1-lock)+fixed*lock,
+  scroll:pan*(1-lock)+(raceRules.length*fixed-118)*lock}
+}
+function raceTrack(r,cam){
+ const offset=cam.ground,sky=quiet.matches?0:Math.max(0,offset)
+ horizon(sky*.5,r.time*1000)
+ // Grandstand, pennants and two rails frame a banked dirt track.
+ const wrap=(n,d)=>(n%d+d)%d
+ const arc=x=>Math.round(cam.wide*(x-78)**2/560)
+ for(let k=0;k<5;k++){
+  const x=wrap(k*46-sky*.37,230)-50
+  box(x,85,47,42,'#346260');box(x+2,84,43,4,'#ffe6b5')
+  for(let j=0;j<3;j++){
+   box(x,90+j*9,47,3,'#223e49')
+   for(let a=0;a<9;a++){
+    const y=88+j*9+(a*k+j)%3
+    box(x+2+a*5,y,3,4,[W,'#ef8360','#76b5b3',G,'#d67a94'][(j*3+a+k)%5])
+    box(x+3+a*5,y-2,2,2,'#ffcba3')
+   }
   }
-  if(o.tall){box(x+6,y-45,1,16,K);poly('#f04b37',[x+6,y-45,x-6,y-42,x+6,y-37],null)}
- }else if(o.kind==='brook'){
-  for(let i=0;i<55;i++){
-   const u=x+Math.sin(i*.18)*3
-   box(u-w/2,199+i,w,1,'#287e90');box(u-w/2+2,199+i,w-4,1,'#61c6cd')
-   if(i%7===2)box(u-9+i%11,199+i,7,1,W)
-  }
- }else if(o.kind==='mud'){
-  oval(x,222,15,9,'#9d5939');oval(x-1,221,13,7,'#663634');oval(x+6,216,6,4,'#713835')
-  box(x-9,218,7,2,'#ce8a50');box(x+3,224,5,1,P);box(x+6,215,4,1,P)
- }else if(o.kind==='rock'){
-  for(const [a,b] of [[-6,2],[4,1],[0,6]]){
-   poly('#525566',[x+a-5,y+b,x+a-3,y+b-7,x+a+1,y+b-8,x+a+5,y+b-2,x+a+5,y+b])
-   line(x+a-3,y+b-6,x+a,y+b-7,steel,2)
-  }
- }else for(let i=0;i<5;i++){
-  const a=x-9+i*5,b=215+(i*7)%11
-  line(a,b,a+1,b+7,'#447045',2);oval(a,b,4,3,i%2?'#ff7a64':W);box(a-1,b-1,3,3,G)
+  box(x,69,1,18,K);poly(silks[k],[x+1,69,x+13,72,x+1,76],null)
+  box(x,80,46,4,'#973e39');box(x,80,46,1,W)
  }
+ for(let x=0;x<156;x++){
+  const y=arc(x)
+  box(x,112+y,1,138,'#d99557');box(x,112+y,1,11,'#74a257')
+  box(x,124+y,1,119,'#e8aa68')
+  box(x,118+y,1,4,'#774336');box(x,118+y,1,2,W)
+  for(let k=0;k<5;k++)box(x,138+y+k*23,1,4,'#dc985b')
+ }
+ for(let i=0;i<10;i++){
+  const x=wrap(i*22-offset,220)-22
+  box(x,116+arc(x),2,10,W)
+ }
+ for(let k=0;k<128;k++){
+  const x=wrap(k*31-offset,191)-18
+  box(x,126+arc(x)+k*47%114,2+k%6,1,k%3?'#ca8454':'#ffd18a')
+ }
+ const goal=raceRules.length*cam.scale-cam.scroll
+ if(goal<170&&goal>-20){
+  box(goal-2,111,4,137,W)
+  for(let j=0;j<62;j++)box(goal-2+2*(j%2),122+j*2,2,2,K)
+  box(goal-2,87,4,34,W);box(goal-4,88,8,7,'#c53935')
+  box(goal-14,96,28,11,K)
+  g.fillStyle=W;g.font='bold 7px monospace';g.textAlign='center';g.fillText('FINISH',Math.round(goal),104)
+ }
+}
+const racingCoats=[
+ ['#1c1c31','#272538','#363748','#474b5c','#70708a','#251c31','#2d2434','#655467'],
+ ['#6b392c','#975233','#be7643','#e59454','#ffbe74','#372238','#523044','#885452'],
+ null,
+ ['#4d495d','#79748a','#a19bab','#c2bcc4','#e3dde1','#37314a','#534762','#7f7495'],
+ ['#7c4d36','#b27c47','#d99f5d','#ebba71','#ffdb9a','#ab6949','#e8aa70','#fff3c1']
+]
+function runnerSprite(r,f,wind){
+ const still=r.time<0,phase=still?0:Math.floor((f.step%1)*24)
+ const key=f.i*100+phase+(still?50:wind?25:0)
+ if(r.stills.has(key))return r.stills.get(key)
+ const sprite=document.createElement('canvas')
+ sprite.width=112;sprite.height=108
+ const ctx=sprite.getContext('2d')
+ const saved=gait
+ gait=2
+ dashPose={wind:wind?1:0,gather:0,landing:0,paw:0,feet:[],jump:0}
+ paintFoal(0,phase*25,phase/24,still?0:1,false,-.25,false,0,[2,0,guest,1,0][f.i],racingCoats[f.i])
+ dashPose=null;gait=saved
+ ctx.drawImage(mount,0,0)
+ const y=still?0:Math.round(-2*Math.cos(phase/24*Math.PI*2+.72))
+ const rect=(x,v,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,v+y,w,h)}
+ const silk=silks[f.i]
+ // Silks, saddlecloth and jockey in a low racing crouch.
+ rect(41,45,23,17,K);rect(42,46,21,15,silk)
+ ctx.font='bold 15px monospace';ctx.fillStyle=f.i===2?K:'#fff';ctx.fillText(String(f.i+1),47,59+y)
+ rect(46,36,19,10,K);rect(48,36,16,8,'#fff3cf')
+ rect(61,40,6,13,K);rect(58,51,10,4,K)
+ for(let j=0;j<12;j++){
+  rect(49+j,28-Math.floor(j*.57),9,12,K)
+  rect(50+j,29-Math.floor(j*.57),7,10,silk)
+ }
+ rect(64,17,11,12,K);rect(66,20,8,7,'#f8b580')
+ rect(62,13,13,8,K);rect(64,12,9,3,K);rect(63,15,11,5,silk)
+ rect(65,13,7,3,silk);rect(70,20,9,3,K)
+ rect(63,28,5,9,K);rect(64,28,3,7,W);rect(65,35,11,4,K)
+ r.stills.set(key,sprite)
+ return sprite
+}
+function showField(r,cam){
+ g.save();g.imageSmoothingEnabled=false
+ raceTrack(r,cam)
+ const gate=-cam.scroll
+ if(gate>-12){
+  box(gate-41,99,47,140,K);box(gate-40,100,45,138,'#365963')
+  for(let i=0;i<5;i++)box(gate-40,100+i*28,45,2,'#96b6a5')
+  box(gate-41,99,3,140,W)
+ }
+ for(const f of r.field){
+  const nose=f.x*cam.scale-cam.scroll
+  const z=.5*cam.zoom
+  const spacing=28-5*soft(r.field[0].x/65)
+  const x=Math.round(nose-42*z),y=Math.round(234-(4-f.i)*spacing+cam.wide*(x-78)**2/560)
+  if(x< -41||x>193)continue
+  oval(x,y,Math.round(z*28),2,'#a96847')
+  if(!quiet.matches&&r.time>0)for(let j=0;j<4;j++){
+   const age=(f.step+j*.25)%1
+   box(x-9-age*18,y-2-6*Math.sin(age*3.14),1+j%3,2,'#ffcf88')
+  }
+  const sprite=runnerSprite(r,f,cam.home>.5&&!quiet.matches)
+  g.drawImage(sprite,x-Math.round(56*z),y-Math.round(86*z),Math.round(112*z),Math.round(108*z))
+  if(gate>-12){
+   box(gate+3,y-31,3,32,W)
+   if(r.time<0){box(gate-1,y-24,5,25,'#426367');box(gate,y-23,1,23,W)}
+  }
+  if(f===r.me){
+   const v=y-Math.round(76*z)
+   box(x-5,v-12,11,9,K);box(x-4,v-11,9,7,G)
+   poly(K,[x-4,v-3,x+4,v-3,x,v+1],null)
+   poly(G,[x-2,v-4,x+2,v-4,x,v-2],null)
+   for(let j=0;j<3;j++)box(x-1,v-10+2*j,3,1,K)
+   box(x+1,v-10,1,5,K)
+   if(r.time-r.flash<.2&&!quiet.matches)for(let j=0;j<3;j++)box(x-23-j*4,y-4-j*3,7,1,W)
+  }
+ }
+ foreground(cam.ground)
+ for(let k=0;k<9;k++)box(((k*30-cam.ground)%270+270)%270-14,242,3,16,'#ffe8b6')
+ box(0,244,156,5,'#915439');box(0,243,156,3,W)
+ g.restore()
+}
+function raceHud(r){
+ const el=$('#paceTap'),p=r.me.x
+ const set=(sel,txt)=>{const node=$(sel);if(node.textContent!==txt)node.textContent=txt}
+ const phase=r.time<0?'게이트':r.winner?'결승 판정':p>=500?'최종 직선':p>=240?'코너':'백스트레치'
+ set('#meters',r.time<0?'3번 '+r.me.name:place(r)+'위 / 5')
+ set('#pathName',phase)
+ set('#timeLeft',Math.max(0,Math.ceil(raceRules.length-p))+' m')
+ const ready=r.energy>=5&&r.time>=.55&&Math.abs(beatOffset(r))<=raceRules.window&&r.beat!==Math.round(r.me.step)
+ const go=r.time>=0&&r.time<=raceRules.launch&&!r.started
+ el.classList.toggle('onBeat',ready||go)
+ el.style.setProperty('--beat',quiet.matches?0:bound(1-Math.abs(beatOffset(r))*3.1))
+ el.disabled=r.me.finish!=null||r.paused
+ set('#paceTap',r.time<0?'문이 열리면 톡!':el.disabled?'결승 통과':go?'출발!':r.energy<5?(p>=500?'전력 질주':'숨 고르기'):ready?'지금 톡!':'발굽에 맞춰 톡')
+ set('#fuel','체력 '+Math.round(r.energy))
+ $('.reserve i').style.setProperty('--fuel',r.energy+'%')
+ set('#combo',r.chain>1?r.chain+'연속':'③ '+r.me.name)
+ set('.rideNote',r.time<0?Math.ceil(-r.time)+'  ·  '+raceRules.styles[guest]+'  ·  '+r.me.name:r.winner?'1위  '+r.winner.name:r.time<r.until?r.note:r.time<2?r.feel:p>=500?'남은 힘으로 전력 질주!':r.energy<20?'잠시 쉬면 체력이 차요':p>=240?(r.balance===3?'균형 잡힌 코너링':'코너에서 속도를 조절해요'):r.time<7?'버튼이 민트색일 때 톡!':'쉬면 체력이 차요')
 }
 function rideScene(t){
  const r=ride
- if(!r.paused&&!r.ended){
-  let remaining=Math.min(.12,(t-r.now)/1000,r.duration-r.time)
-  while(remaining>1e-7){const dt=Math.min(1/90,remaining);updateRide(r,dt);remaining-=dt}
-  if(r.duration-r.time<.00001)returnHome(r)
+ if(r.ended)return
+ if(!r.paused){
+  let dt=Math.max(0,Math.min(.12,(t-r.now)/1000))
+  const lead=positions(r)[0]
+  if(!quiet.matches&&lead.x>=raceRules.photo&&lead.x<raceRules.length+2)dt*=.48
+  while(dt>1e-7&&!r.done){const slice=Math.min(dt,1/90);updateRide(r,slice);dt-=slice}
+  if(r.done){
+   r.photoSince??=t
+   if(t-r.photoSince>=1250)returnHome(r)
+  }
  }
  r.now=t
- const settle=r.ended?(quiet.matches?1:soft((t-r.arrived)/590)):0
- const sky=quiet.matches?0:r.x+settle*16
- const zone=Math.min(2,Math.floor(3*r.time/r.duration))
- // Shift the path and its contact points together on rolling ground.
- const rise=quiet.matches?0:Math.round((Math.sin(sky*.014)+Math.sin(sky*.029)*.38)*4)
- const rush=quiet.matches?0:soft((r.time-r.duration+5)/1.45)*(1-settle)
- const zoom=1+.16*rush
- g.save();g.translate(78,206);g.scale(zoom,zoom);g.translate(-78,rise-206)
-
- if(rise>0)box(0,-rise,156,rise,'#779dbe')
- horizon(sky,r.time*1000)
- if(zone===1){
-  box(0,148,156,14,'#69b8c1')
-  for(let i=0;i<22;i++)box((i*39+1650-Math.floor(sky*.28))%165,149+i%11,5,1,'#ffe4ae')
- }
- if(zone===2){g.fillStyle='#ff783b30';g.fillRect(0,0,156,196)}
- for(const o of r.course)if(Math.abs(o.at-r.x-30)<105)terrain(o,Math.round(48+o.at-r.x-settle*16))
- const liftHeight=r.h*(1-settle),cx=48+27*settle+26*rush
- const charge=r.hold==null?0:bound((clock()-r.hold)/1000/trailRules.load)
- const z=.77,y=222-liftHeight+charge*2
- if(!r.final&&!settle&&landingWindow(r)&&!r.tried)oval(cx,225,Math.round(23-liftHeight*.16),4,mint)
- oval(cx,225,Math.round(21-liftHeight*.16),3,'#ac6942')
- if(!quiet.matches&&!r.air&&r.kick!=null&&(r.bonus>0||r.time-r.kick<r.push)&&!settle){
-  // Paired glints travel back from the hoof with the ground.
-  for(let i=0;i<4;i++){
-   const f=((r.time-r.kick)*2.8+i/4)%1
-   const x=cx-8-f*40,y=221-i%2*4-5*f*f
-   box(x,y,Math.ceil((1-f)*7),1,i%2?W:G)
-   if(f<.35)box(x+2,y-1,1,3,W)
-  }
- }
- const tv=r.time*1000
- const landing=quiet.matches?0:Math.sin(Math.PI*bound((r.time-r.lastLand)/.19))
- dashPose=settle===1?null:{wind:quiet.matches?0:Math.max(rush,r.bonus>0?.25+.15*Math.min(3,r.chain):0),gather:charge*.65,landing,paw:0,feet:[],jump:r.air?(1-settle)*Math.sin(Math.PI*r.air/r.span):0}
- horse(cx,y,z,settle===1&&!quiet.matches?t:tv,true,false,0,r.step+settle*.55,(1-settle)*Math.min(1,r.v/r.speed),-.36)
- dashPose=null
- if(charge>0){
-  const h=r.height+24*charge,l=jumpRange(r,charge)
-  for(let j=2;j<11;j++){
-   const f=j/10,x=48+l*f,y=222-4*h*f*(1-f)
-   oval(x,y,2,2,K);oval(x,y,1,1,charge>=1?G:W)
-  }
- }
- r.fx=r.fx.filter(o=>{
-  const age=r.time-o.at+settle
-  if(age>.48)return false
-  box(o.x-r.x+age*(o.i-3)*7+48,o.y-age*(31+o.i*5)+120*age*age,2,2,o.col);return true
- })
- foreground(sky)
- g.restore()
- if(r.ended||r.paused)return
- const set=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value}
- set('#meters',Math.floor(r.x/10)+' m')
- set('#timeLeft',Math.ceil(r.duration-r.time)+'초')
- set('#pathName',r.final?'결승 직선':trailNames[zone])
- $('#jump').hidden=r.final
- if(r.final){
-  set('.rideNote',r.tender?'편안한 걸음으로 마무리':current().name+'와 마지막 질주!')
+ if(r.ended)return
+ if(r.done){
+  const replay={...r,field:r.photo,me:r.photo[2],time:r.winner.finish,gapAtLine:0}
+  const cam=raceCamera(replay)
+  showField(replay,cam)
+  $('#holdRun').hidden=true
+  $('#paceTap').hidden=true
+  $('.reserve').hidden=true
+  $('#meters').textContent=place(r)+'위 / 5'
+  $('#pathName').textContent='사진 판정'
+  $('#timeLeft').textContent='600 m'
+  $('.rideNote').textContent='1위 '+r.winner.name+' · '+r.winner.finish.toFixed(2)+'초'
   return
  }
- if(r.air||landingWindow(r)){
-  const tap=landingWindow(r)&&!r.tried
-  $('#jump').classList.toggle('landingTap',tap)
-  const crossing=r.good||r.course.some(o=>!o.used&&o.kind!=='flowers'&&Math.abs(o.at-r.x)<r.v*r.air)
-  set('#jump',tap?'지금 톡!':r.air?(crossing&&!r.hit?'착지할 때 톡':'점프'):'착지')
-  set('.rideNote',r.awarded?r.note:r.air&&crossing&&!r.hit&&r.trail.taps===0?'발이 닿을 때 한 번 더 톡':'')
-  return
- }
- $('#jump').classList.remove('landingTap')
- const o=r.course.find(o=>!o.used&&o.at>r.x)
- const eta=o?(o.at-r.x)/r.v:Infinity
- // Call for release according to this horse’s arc and the obstacle width.
- const lead=o?o.w/(2*r.v):0
- const ready=eta<r.spanBase+.37*charge-Math.max(.11,lead-r.grace+.05)&&eta>Math.max(.16,lead+.025)
- const washing=o?.kind==='brook'&&r.trail.mud&&eta<1.35
- const cue=eta>1.35?'':washing?'그대로 건너면 흙이 씻겨요':o.kind==='flowers'?'':o.tall?'높은 통나무 · 꾹 눌러요':({log:'통나무',rock:'자갈',mud:'진흙',brook:'개울'})[o.kind]+(ready?' · 지금 톡!':' 앞이에요')
- set('.rideNote',r.hold!=null?(ready?'지금 떼세요':charge>=1?'손을 떼면 큰 점프':'힘을 모으는 중'):cue||(r.time<r.until?r.note:r.time<2?r.feel:''))
- set('#jump',r.hold!=null?'손을 떼서 점프':washing?'점프하면 물을 피해요':o?.tall&&eta<1.35?'큰 점프 · 꾹':o&&o.kind!=='flowers'&&ready?'지금 톡!':'톡 점프 · 꾹 눌렀다 떼기')
+ const cam=raceCamera(r)
+ showField(r,cam)
+ if(!r.paused)raceHud(r)
 }
 
 let depth=new Uint8Array(156*312),total=0,clean=0,pink=0,carrots=3,angry=0,lock=0,done=false,hand,particles=[],knife=[91,207],last=0,muted=false,ac,help=false,score=0,stroke=0,seen=new Map()
@@ -1463,7 +1453,7 @@ function pickGuest(i){
 }
 function selection(){
  const h=current()
- const details=job.trail?'지난 달리기 '+job.trail.distance+' m · 마모 '+job.trail.wear+'%':route.includes(3)?'새 편자를 달아 줘요':route.includes(7)?'발굽 가장자리를 매끈하게':'바닥과 V자 홈을 말끔하게'
+ const details=job.trail?(job.trail.rank?'지난 경주 '+job.trail.rank+'위':'지난 달리기 '+job.trail.distance+' m')+' · 마모 '+job.trail.wear+'%':route.includes(3)?'새 편자를 달아 줘요':route.includes(7)?'발굽 가장자리를 매끈하게':'바닥과 V자 홈을 말끔하게'
  const title=!job.trail&&job.kind==='side'?(job.right?'오른쪽':'왼쪽')+'만 길어진 발굽 벽':job.title
  return '<div class="ticket"><b>'+h.name+'</b><small>'+title+'</small><strong>'+routeName(route)+'</strong><small>'+details+'</small></div>'+
  (job.steps.length<10?'<button class="extend">'+(extended?'추천 손질로':'전체 10단계로')+'</button>':'')+
@@ -1562,8 +1552,8 @@ function customText(long=false){
   return '남은 먼지를 솔로 털어요'
  }
  if(job.trail&&stage===2&&active<0){
-  if(!hit[0])return '자갈길에서 낀 돌을 빼요'
-  if(!hit[1])return '거친 착지로 생긴 금을 갈아요'
+  if(!hit[0])return '발굽에 낀 돌을 빼요'
+  if(!hit[1])return '경주 뒤 갈라진 벽을 갈아요'
   return 'V자 홈을 소독해요'
  }
  if(stage===8)return forgeTip(long||first&&phase&&iron.hits===0)
@@ -1810,7 +1800,6 @@ function startStage(n){
 
  if(n>=1&&n<=10)startSong()
  else stopSong()
- if(n===1&&!training&&stage===-1)careTime=0
  if(!training&&(n===1||n===-1)){report='';ride=null}
 
 if(n>=1&&n<=4){sole=null;rim=[0,0,0]}
@@ -1861,7 +1850,7 @@ if(n===1&&job.trail){
 }
 c.ariaLabel=names[n]+' · '+(customText(true)||hints[n])
 }else{
-let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3><div class="countin"><b>사각사각, 톡톡</b><small>발굽을 손질하고 함께 달려요</small></div><span class="release">v0.1.0</span>':n==-1?selection():n==11?report:''
+let title=n==0?'<h2>MiniHoof</h2><h3>미니발굽</h3><div class="countin"><b>사각사각, 톡톡</b><small>손질한 말과 600m 경주</small></div><span class="release">v0.1.0</span>':n==-1?selection():n==11?report:''
 panel.innerHTML=title+'<button class="primary">'+(n==0?'말 만나기':n==-1?'손질 시작':'마구간으로')+'</button>'
 let b=$('#panel .primary')
 if(n==-1)selectButtons()
@@ -1878,10 +1867,10 @@ b.onclick=()=>{audio();if(n===11||n===0)extended=false;startStage(n==0?-1:n==-1?
 function finish(v=errors==0?3:errors<=2?2:1){
 
 panel.querySelector('.bench')?.remove()
-marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=true;lock=0;angry=0;status('');again.textContent=training?'결과로 돌아가기':stage===route.at(-1)?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750
+marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=true;lock=0;angry=0;status('');again.textContent=training?'결과로 돌아가기':stage===route.at(-1)?'경주 출전 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750
 if(stage===9&&mismatch()>1&&!training)craftUI()
 if(stage===route.at(-1)&&!training){
- gait=assess();again.textContent='함께 달리기 ›';review()
+ gait=assess();again.textContent='경주 출전 ›';review()
 }}
 function shoe(dx=0,dy=0,tone=steel,ghost=false){
 if(stage>=9&&tone===steel&&metal>=0)tone=herd[metal].color
@@ -2103,8 +2092,6 @@ function releaseInput(){
 window.addEventListener('blur',releaseInput)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseInput();setVolume()})
 function draw(t){
- if(stage>=1&&stage<=10&&!training&&!document.hidden&&careTick)careTime+=Math.min(.15,Math.max(0,(t-careTick)/1000))
- careTick=t
  if(rubbing&&(!down||t-lastRub>142))fadeTouch()
 if(stage<1||stage>10)scene(t)
 else{
@@ -2274,13 +2261,13 @@ if(!initial){
 for(let j=1;j<=n&&down;j++)act(a+(x-a)*j/n,b+(y-b)*j/n,t,initial)
 knife=[Math.round(x),Math.round(y)]}
 c.onpointerdown=e=>{
-if(stage===12){beginLeap(e);return}
+if(stage===12){racePress(e);return}
 if(!e.isPrimary||stage<1||stage>10||done||down||clock()<lock)return
 let [x,y]=point(e);if(y<82||y>279)return
 audio();c.setPointerCapture(e.pointerId);hand=e.pointerId;stroke++;moves++;down=true;tip.hidden=true;drag={x,y,lastBrush:x,t:clock(),last:clock(),prevX:x,prevY:y,v:0,heat};speed=0;until=0;move(e)}
 c.onpointermove=move
 c.onpointerup=e=>{
-if(stage===12){endLeap(e);return}
+if(stage===12){return}
 if(!down||e.pointerId!==hand)return
 move(e);down=false
 if(done)return
@@ -2294,8 +2281,8 @@ if(mismatch()>3){
  snapped=false;sy=16;sound('pick');say(parts[needWork()]+' · 떠요 · 모루로 돌아가요')
 }else{fitScore=Math.min(fitScore,mismatch()<=1?3:2);fitStamp=fitStamp&&mismatch()<=1;finishFit()}}else if(dist(sx,sy,drag.sx,drag.sy)>6)say('놓은 자리에서 더 끌어 보세요')}
 }
-c.onpointercancel=cancelLeap
-c.onlostpointercapture=e=>{cancelLeap(e);if(e.pointerId==hand&&down){down=false;hookPull=0;if(stage==9&&!done){snapped=false}if(stage==3)shift=0}}
+c.onpointercancel=()=>{down=false;hookPull=0}
+c.onlostpointercapture=e=>{if(e.pointerId==hand&&down){down=false;hookPull=0;if(stage==9&&!done){snapped=false}if(stage==3)shift=0}}
 $('#feed').onclick=()=>{if(carrots&&!done){carrots--;calm()}}
 $('#face').onpointerdown=calm;$('#face').onpointermove=e=>{if(e.buttons)angry=0}
 function toggleAudio(){

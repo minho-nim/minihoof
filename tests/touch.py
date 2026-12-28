@@ -181,9 +181,9 @@ with sync_playwright() as p:
    nxt()
 
   assert ev('stage===12')
-  assert ev('ride.duration>=30&&ride.duration<=60')
+  assert ev('ride.field.length===5&&ride.me.i===2')
   # Speed through the course using the same fixed simulation steps.
-  ev('while(ride.time<ride.duration)updateRide(ride,1/90)')
+  ev('while(!ride.done)updateRide(ride,1/90)')
   t.wait_for_selector('#same')
   assert ev('book[guest].trail.distance>0')
   button();t.wait_for_function('stage===11');shot('result')
