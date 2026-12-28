@@ -79,9 +79,9 @@ with sync_playwright() as p:
   button()
   shot(1)
   if run==0:button("#hint");shot("hint");button("#hint")
-  if ev("job.kind==='wet'"):
+  if ev("rivulets.length"):
    for o in ev('rivulets'):swipe(o['x'],o['y'],o['x'],o['end']+10)
-   nxt()
+   if ev('done'):nxt()
   if ev("stage===1"):
    if ev("job.kind==='hard'"):
     for o in ev('crust'):
@@ -96,6 +96,7 @@ with sync_playwright() as p:
    nxt()
   if ev("stage===2"):
    for i,(x,y,_) in enumerate(ev('issues')):
+    if ev('hit[%d]'%i):continue
     direct=run==1 and i<2
     if not direct:
      tap(x,y)
@@ -180,6 +181,11 @@ with sync_playwright() as p:
    nxt()
 
   assert ev('stage===12')
+  assert ev('ride.duration>=30&&ride.duration<=60')
+  # Speed through the course using the same fixed simulation steps.
+  ev('while(ride.time<ride.duration)updateRide(ride,1/90)')
+  t.wait_for_selector('#same')
+  assert ev('book[guest].trail.distance>0')
   button();t.wait_for_function('stage===11');shot('result')
   print(ev('[book[guest],document.querySelector("footer").innerText,route]'))
   assert ev('route.every(n=>scores[n-1]>0)&&document.querySelectorAll("[data-lesson]").length===route.length')
