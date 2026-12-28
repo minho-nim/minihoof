@@ -30,8 +30,12 @@ with sync_playwright() as pw:
                 if motion=='no-preference':
                     page.screenshot(path=f'/tmp/broadcast-{i}-{sec}.png')
             assert ev('ride.done&&ride.winner===positions(ride)[0]')
+            if motion=='no-preference':
+                assert page.locator('#pathName').inner_text()=='결승 재생'
+                ev('rideScene(ride.photoSince+860)')
+                page.screenshot(path=f'/tmp/line-{i}.png')
             assert page.locator('#pathName').inner_text()=='사진 판정'
-            ev('rideScene(ride.now+1300)')
+            ev('rideScene(ride.photoSince+2000)')
             assert page.locator('.placing .mine').count()==1
             page.locator('#same').tap()
             assert ev('stage===-1&&job.trail.rank&&job.trail.distance===600')

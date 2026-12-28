@@ -104,6 +104,7 @@ h1{font-size:5.4cqw}
 #panel.runout .reserve{box-sizing:border-box;background:#253e40;padding:1.3cqw 2cqw;border:2px solid #392432;position:absolute;bottom:13.6%;left:5%;width:90%;display:flex;gap:3%;align-items:center;justify-content:space-between;color:#fff2c8;font:bold 4cqw sans-serif;text-shadow:0 2px #392432}
 .reserve i{flex:1;height:2.3cqw;background:linear-gradient(to right,#97ebc2 var(--fuel),#253e40 var(--fuel));border:2px solid #392432}
 .reserve em{font-style:normal}
+#panel.runout #paceTap.hitBeat{background:#ffefa0;box-shadow:inset 0 -.5cqw #df9d3a,0 .55cqw #392432}
 #panel.runout #paceTap:before,#panel.runout #paceTap:after{content:'';position:absolute;top:30%;height:32%;width:4%;background:#723b36}
 #panel.runout #paceTap:before{left:calc(3% + 11% * var(--beat))}
 #panel.runout #paceTap:after{right:calc(3% + 11% * var(--beat))}
@@ -402,7 +403,7 @@ function stride(){
  return {balance,fit,feel,tender}
 }
 // Metres and seconds. All runners share the same fixed finish line.
-const raceRules={length:600,gate:3,launch:.34,window:.136,turn:240,straight:500,photo:585,
+const raceRules={length:600,gate:3,launch:.34,window:.136,late:.192,turn:240,straight:500,replay:.32,
  styles:['지구력','선행','추입'],cost:[2.15,2.9,2.55],
  // Early, cruising, home stretch. A strong start costs Gu-reum a slower finish.
  pace:[[16.35,16.6,17],[17.65,16.35,16.15],[15.75,16.4,18.4]],
@@ -424,7 +425,7 @@ function initRide(){
  ride={...motion,field,me:field[2],time:-raceRules.gate,now:clock(),energy:100,
   chain:0,hits:0,misses:0,maxChain:0,beat:-1,lastTap:-10,lastSound:-1,
   boost:0,started:false,paused:false,ended:false,done:false,flash:-10,
-  note:'',until:-5,wear,stills:new Map(),lastRank:3}
+  snapshots:[],note:'',until:-5,wear,stills:new Map(),lastRank:3}
  panel.innerHTML='<div class="trip"><b id="meters"></b><span id="pathName"></span><span id="timeLeft"></span></div><button id="holdRun" aria-label="일시정지">Ⅱ</button><button id="rideAudio"></button><div class="rideNote" aria-live="polite"></div><div class="reserve"><span id="fuel"></span><i></i><em id="combo"></em></div><button id="paceTap">출발 대기</button>'
  c.ariaLabel='600m 경마 · 3번 '+current().name+'. 출발 신호에 톡, 이후 발굽 박자에 맞춰 톡. 쉬면 체력이 회복돼요.'
  const j=$('#paceTap')
@@ -438,12 +439,21 @@ function initRide(){
 function racePress(e){if(e.isPrimary&&e.button===0)raceTap()}
 function raceNote(r,n,length=.72){r.note=n;r.until=r.time+length}
 function beatOffset(r){return (r.me.step-Math.round(r.me.step))*10/Math.max(10,r.me.v)}
+// Cue before contact, with a short tail for reacting to the visual or sound.
+function tapReady(r,late=raceRules.window){
+ const offset=beatOffset(r)
+ return r.time>=.55&&!r.resting&&r.time-r.flash>=.21&&r.beat!==Math.round(r.me.step)&&
+  offset>=-raceRules.window&&offset<=late
+}
 function raceTap(){
  const r=ride
- if(stage!==12||!r||r.ended||r.paused||r.me.finish!=null||r.time-r.lastTap<.105)return
+ if(stage!==12||!r||r.ended||r.paused||r.me.finish!=null||r.time-r.lastTap<.15)return
+ if(r.time<0){
+  if(r.time>=-.09){audio();r.launchQueued=true}
+  return
+ }
  audio()
  r.lastTap=r.time
- if(r.time<0)return
  if(r.time<.55){
   if(!r.started&&r.time<=raceRules.launch){
    r.started=true;r.me.v+=4;r.boost=1.6;r.flash=r.time
@@ -452,8 +462,8 @@ function raceTap(){
   return
  }
  const beat=Math.round(r.me.step)
- if(r.energy<5){raceNote(r,r.reserve==null?'잠깐 쉬어 가요':'마지막 힘을 다해요');return}
- if(beat!==r.beat&&Math.abs(beatOffset(r))<=raceRules.window){
+ if(r.resting||r.time-r.flash<.21)return
+ if(tapReady(r,raceRules.late)){
   r.beat=beat;r.chain++;r.hits++;r.maxChain=Math.max(r.maxChain,r.chain)
   r.energy=Math.max(0,r.energy-raceRules.cost[guest])
   r.boost=.67;r.flash=r.time;sound('pushOff',54)
@@ -466,7 +476,7 @@ function pauseRide(){
  const r=ride
  if(stage!==12||!r||r.ended)return
  if(r.done)return
- r.paused=!r.paused;r.now=clock()
+ r.launchQueued=false;r.paused=!r.paused;r.now=clock()
  $('#holdRun').textContent=r.paused?'▶':'Ⅱ'
  $('#holdRun').ariaLabel=r.paused?'계속 경주':'일시정지'
  $('#paceTap').disabled=r.paused
@@ -493,12 +503,20 @@ function updateRide(r,dt){
   if(Math.ceil(-prev)!==Math.ceil(-r.time))sound('pick',78)
   return
  }
- if(prev<0){sound('wood',78);dt=r.time}
+ if(prev<0){sound('wood',78);dt=r.time;if(r.launchQueued)raceTap()}
  const m=r.me,home=m.x>=raceRules.straight
  if(home&&r.reserve==null)r.reserve=r.energy
+ if(!home&&r.energy<5)r.resting=true
+ if(r.resting&&(home||r.energy>=11)){
+  // Skip a partial cue when recovery ends in the middle of a tap window.
+  if(beatOffset(r)>-raceRules.window)r.beat=Math.round(m.step)
+  r.resting=false
+ }
  r.boost=Math.max(0,r.boost-dt)
  if(m.step>r.beat+1.32)r.chain=0
- if(m.finish==null)r.energy=bound((r.energy+dt*(home?-2:r.boost>0?.32:5))/100)*100
+ // A deliberate rest is more effective than repeatedly pressing during recovery.
+ const recovery=r.boost>0?.32:r.time-r.lastTap>1?7:5
+ if(m.finish==null)r.energy=bound((r.energy+dt*(home?-2:recovery))/100)*100
  for(const f of r.field){
   const [early,mid,late]=f.pace
   const curve=bend(f.x)
@@ -506,16 +524,21 @@ function updateRide(r,dt){
   if(f===m){
    goal-=curve*(.35+(3-r.balance)*.53+(3-r.fit)*.39)
    goal-=(3-r.fit)*.14+(3-r.balance)*.11+(r.tender?.65:0)
-   if(r.boost>0)goal+=1.32+Math.min(r.chain,5)*.105
+   if(r.boost>0)goal+=(1.32+Math.min(r.chain,5)*.105)*(home&&r.energy<5?.32:1)
    if(home)goal+=r.reserve*.024
    if(r.energy<14)goal-=(14-r.energy)*.11
   }else goal+=f.form+.26*Math.sin(f.x/47+f.i)-curve*.56
   f.v+=(goal-f.v)*Math.min(1,dt*(r.time<2?1.55:2.65))
-   f.x+=dt*f.v;f.step+=dt*f.v/10
+  f.x+=dt*f.v;f.step+=dt*f.v/10
   if(f.finish==null&&f.x>=raceRules.length){
    f.finish=r.time-(f.x-raceRules.length)/(f.v||1)
 
   }
+ }
+ // Keep a short recording of the actual approach, independent of render rate.
+ if(!r.winner&&r.field.some(f=>f.x>raceRules.length-10)){
+  r.snapshots.push({time:r.time,field:r.field.map(f=>f.x)})
+  while(r.snapshots.length>2&&r.snapshots[1].time<r.time-raceRules.replay-.04)r.snapshots.shift()
  }
  // Resolve crossings only after all five sub-frame times have been calculated.
  if(!r.winner&&r.field.some(f=>f.finish!=null)){
@@ -557,15 +580,42 @@ function returnHome(r){
 function raceCamera(r){
  const sorted=positions(r),lead=sorted[0].x,back=sorted[4].x
  const wide=bend(lead),home=soft((lead-490)/36)
- const lock=soft((lead-558)/31)
+ // Frame the moving pack until the player crosses. Only the replay uses a fixed camera.
  const zoom=quiet.matches?.86:.76+.19*soft(lead/80)-.13*wide+.09*home
- const scale=Math.min(3.65*zoom,77/Math.max(1,lead-back))
- const focus=.12*r.me.x+.88*(lead+back)/2
- const pan=focus*scale-91
- const fixed=Math.min(4.4,74/Math.max(1,r.gapAtLine||lead-back))
- if(lock===1&&!r.gapAtLine)r.gapAtLine=lead-back
- return {zoom,wide,home,lock,ground:Math.min(lead,589)*3.4-91,scale:scale*(1-lock)+fixed*lock,
-  scroll:pan*(1-lock)+(raceRules.length*fixed-118)*lock}
+ const target=3.65*zoom,spread=lead-back
+ const scale=target/Math.pow(1+Math.pow(spread*target/69,6),1/6)
+ const focus=.22*r.me.x+.78*(lead+back)/2
+ const tracking=91+(lead-focus)*scale
+ const approach=soft((lead-546)/54)
+ const nose=tracking+(120-tracking)*approach
+ return {zoom,wide,home,ground:lead*3.4-91,scale,scroll:lead*scale-nose}
+}
+function photoScene(r,t){
+ const progress=quiet.matches?1:bound((t-r.photoSince)/820)
+ const moment=r.winner.finish-(1-progress)*raceRules.replay
+ const snaps=r.snapshots
+ let field=r.photo
+ if(progress<1&&snaps.length>=2){
+  const hi=snaps.findIndex(s=>s.time>=moment)
+  if(hi>=0){
+   const a=snaps[Math.max(0,hi-1)],b=snaps[hi]
+   const mix=bound((moment-a.time)/(b.time-a.time||1))
+   field=r.photo.map((f,i)=>{
+    const x=a.field[i]+(b.field[i]-a.field[i])*mix
+    return {...f,x,step:f.step+(x-f.x)/10}
+   })
+  }
+ }
+ const gap=raceRules.length-Math.min(...r.photo.map(f=>f.x))
+ const scale=Math.min(4,72/(gap+7))
+ const replay={...r,field,me:field[2],time:moment,flash:-10}
+ showField(replay,{zoom:quiet.matches?.86:1,wide:0,home:1,ground:raceRules.length*3.4-91,
+   scale,scroll:raceRules.length*scale-120})
+ $('#holdRun').hidden=$('#paceTap').hidden=$('.reserve').hidden=true
+ $('#meters').textContent=place(r)+'위 / 5'
+ $('#pathName').textContent=progress<1?'결승 재생':'사진 판정'
+ $('#timeLeft').textContent='600 m'
+ $('.rideNote').textContent='1위 '+r.winner.name+' · '+r.winner.finish.toFixed(2)+'초'
 }
 function raceTrack(r,cam){
  const offset=cam.ground,sky=quiet.matches?0:Math.max(0,offset)
@@ -694,49 +744,41 @@ function showField(r,cam){
 function raceHud(r){
  const el=$('#paceTap'),p=r.me.x
  const set=(sel,txt)=>{const node=$(sel);if(node.textContent!==txt)node.textContent=txt}
- const phase=r.time<0?'게이트':r.winner?'결승 판정':p>=500?'최종 직선':p>=240?'코너':'백스트레치'
+ const phase=r.time<0?'게이트':p>=500?'최종 직선':p>=240?'코너':'백스트레치'
  set('#meters',r.time<0?'3번 '+r.me.name:place(r)+'위 / 5')
  set('#pathName',phase)
  set('#timeLeft',Math.max(0,Math.ceil(raceRules.length-p))+' m')
- const ready=r.energy>=5&&r.time>=.55&&Math.abs(beatOffset(r))<=raceRules.window&&r.beat!==Math.round(r.me.step)
+ const ready=tapReady(r)
  const go=r.time>=0&&r.time<=raceRules.launch&&!r.started
+ const hit=r.hits>0&&r.time-r.flash<.2
  el.classList.toggle('onBeat',ready||go)
+ el.classList.toggle('hitBeat',hit)
  el.style.setProperty('--beat',quiet.matches?0:bound(1-Math.abs(beatOffset(r))*3.1))
  el.disabled=r.me.finish!=null||r.paused
- set('#paceTap',r.time<0?'문이 열리면 톡!':el.disabled?'결승 통과':go?'출발!':r.energy<5?(p>=500?'전력 질주':'숨 고르기'):ready?'지금 톡!':'발굽에 맞춰 톡')
+ set('#paceTap',r.time<0?'문이 열리면 톡!':el.disabled?'결승 통과':go?'출발!':hit?(r.chain>1?r.chain+'연속!':'좋아요!'):r.resting?'숨 고르기':ready?'지금 톡!':'발굽에 맞춰 톡')
  set('#fuel','체력 '+Math.round(r.energy))
  $('.reserve i').style.setProperty('--fuel',r.energy+'%')
  set('#combo',r.chain>1?r.chain+'연속':'③ '+r.me.name)
- set('.rideNote',r.time<0?Math.ceil(-r.time)+'  ·  '+raceRules.styles[guest]+'  ·  '+r.me.name:r.winner?'1위  '+r.winner.name:r.time<r.until?r.note:r.time<2?r.feel:p>=500?'남은 힘으로 전력 질주!':r.energy<20?'잠시 쉬면 체력이 차요':p>=240?(r.balance===3?'균형 잡힌 코너링':'코너에서 속도를 조절해요'):r.time<7?'버튼이 민트색일 때 톡!':'쉬면 체력이 차요')
+ set('.rideNote',r.time<0?Math.ceil(-r.time)+'  ·  '+raceRules.styles[guest]+'  ·  '+r.me.name:r.resting?'잠깐 쉬고 다시 달려요':r.time<r.until?r.note:r.time<2?r.feel:p>=500?'남은 힘으로 전력 질주!':r.energy<24?'두세 박자 쉬어 가요':p>=240?(r.balance===3?'균형 잡힌 코너링':'코너에서 속도를 조절해요'):r.time<7?'버튼이 민트색일 때 톡!':'쉬면 체력이 차요')
 }
 function rideScene(t){
  const r=ride
  if(r.ended)return
  if(!r.paused){
   let dt=Math.max(0,Math.min(.12,(t-r.now)/1000))
-  const lead=positions(r)[0]
-  if(!quiet.matches&&lead.x>=raceRules.photo&&lead.x<raceRules.length+2)dt*=.48
   while(dt>1e-7&&!r.done){const slice=Math.min(dt,1/90);updateRide(r,slice);dt-=slice}
+  // No controls remain after crossing. Resolve stragglers before the broadcast cut.
+  if(r.me.finish!=null){
+   while(!r.done)updateRide(r,1/90)
+  }
   if(r.done){
    r.photoSince??=t
-   if(t-r.photoSince>=1250)returnHome(r)
+   if(t-r.photoSince>=(quiet.matches?1250:1940))returnHome(r)
   }
  }
  r.now=t
  if(r.ended)return
- if(r.done){
-  const replay={...r,field:r.photo,me:r.photo[2],time:r.winner.finish,gapAtLine:0}
-  const cam=raceCamera(replay)
-  showField(replay,cam)
-  $('#holdRun').hidden=true
-  $('#paceTap').hidden=true
-  $('.reserve').hidden=true
-  $('#meters').textContent=place(r)+'위 / 5'
-  $('#pathName').textContent='사진 판정'
-  $('#timeLeft').textContent='600 m'
-  $('.rideNote').textContent='1위 '+r.winner.name+' · '+r.winner.finish.toFixed(2)+'초'
-  return
- }
+ if(r.done){photoScene(r,t);return}
  const cam=raceCamera(r)
  showField(r,cam)
  if(!r.paused)raceHud(r)
