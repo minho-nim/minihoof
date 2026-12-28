@@ -75,6 +75,11 @@ h1{font-size:5.4cqw}
 #panel.results .upnext{left:7%;width:86%;bottom:15.3%;height:8.6%;font-size:4cqw;background:#295451;color:#fff1ce;box-shadow:0 .9cqw #392432}
 #panel.results .upnext small{color:#aaecd0;font-size:3.5cqw}
 #panel.results button[data-lesson]{height:8.55cqw}
+#panel .bench{position:absolute;left:3%;width:94%;top:26.3%;display:flex;justify-content:center;gap:1.6cqw}
+#panel .bench button{position:static;width:auto;min-width:27%;height:11.7cqw;padding:0 3cqw 1cqw;font:bold 4.15cqw sans-serif}
+#panel .bench button.chosen{background:#9be5bf;box-shadow:inset 0 -1.2cqw #5ba785,0 1cqw #392432}
+#panel .bench #tryFit{background:#ffcf65}
+#panel .pace{position:absolute;top:17%;left:0;width:100%;color:#392432;font:bold 5cqw sans-serif;text-shadow:0 2px #fff2cb}
 </style>
 <main><canvas width="156" height="312" aria-label="손가락으로 발굽의 거친 부분을 긁어 주세요"></canvas><div id=num>04 / 10</div><h1>바닥 긁기</h1><button id=face aria-label="말 쓰다듬기"></button><button id=feed aria-label="당근 주기"></button><button id=hint aria-label="힌트"></button><button id=undo aria-label="다시 시작"></button><button id=sound aria-label="소리 켜기 끄기"></button><output aria-live=polite></output><button id=again>한 번 더</button><div hidden id=tip></div><section id=panel></section></main><script>
 let $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),K='#392432',W='#fff1c5',B='#b85732',D='#803833',P='#e89762',G='#ffc452',R=Math.random;
@@ -158,9 +163,9 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=gues
   }
  }
  const dash=!!dashPose&&!portrait
- const lift=dash?(-4*dashPose.gather+pace*(1+2.9*cos(tau*(step-.885)))):pace*1.35*cos(step*tau*2)+(1-pace)*.5*sin(t/590)
+ const lift=dash&&gait<2?pace*(gait===1?1.55:.55)*cos(step*tau*2):dash?(-4*dashPose.gather+pace*(1+2.9*cos(tau*(step-.885)))):pace*1.35*cos(step*tau*2)+(1-pace)*.5*sin(t/590)
  const body=(u,v,h)=>point(u,v,h+lift)
- const nod=dash?(1.8*cos(tau*step)-3*pace-2*dashPose.gather):pace*1.1*sin(tau*step)+(1-pace)*.6*sin(t/590-.7)
+ const nod=dash&&gait<2?1.2*cos(tau*step*2)-pace:dash?(1.8*cos(tau*step)-3*pace-2*dashPose.gather):pace*1.1*sin(tau*step)+(1-pace)*.6*sin(t/590-.7)
  const poll=portrait?[52,46,0]:body(19+(dash?3*pace:0),0,49+nod)
  const F=cos(yaw+look),T=sin(yaw+look)
  const head=(u,v,h)=>[poll[0]+u*F+v*T,poll[1]+(v*F-u*T)*pitch-h,poll[2]+v*F-u*T+h*pitch]
@@ -168,11 +173,13 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=gues
  if(!portrait){
   for(let front of [-1,1])for(let side of [-1,1]){
    const slot=(front+1)+(side+1)/2
-   const ph=(step+1-(dash?feetOnGround[slot]:(front===side?.5:0)))%1
-   const swing=bound((ph-.28)/.72)
+   const ph=(step+1-(dash?footPhase(slot):(front===side?.5:0)))%1
+   const stance=dash?[.64,.46,.28][gait]:.5
+   const amplitude=dash?[5,7.5,9.8][gait]:7.5
+   const swing=bound((ph-stance)/(1-stance))
    const paw=dash&&slot===3?dashPose.paw:0
-   const up=(dash?sin(swing*Math.PI):Math.max(0,-sin(ph*tau)))*pace+paw
-   const reach=dash?(ph<.28?(.14-ph)*70:-9.8*cos(swing*Math.PI))*pace+3*paw:(ph<.5?(.25-ph)*30:-7.5*cos((ph-.5)*tau))*pace
+   const up=(dash?sin(swing*Math.PI)*[.43,.72,1][gait]:Math.max(0,-sin(ph*tau)))*pace+paw
+   const reach=dash?(ph<stance?(1-2*ph/stance)*amplitude:-amplitude*cos(swing*Math.PI))*pace+3*paw:(ph<.5?(.25-ph)*30:-7.5*cos((ph-.5)*tau))*pace
    const hip=front*12,v=side*6
    const stride=reach+side*front*4.3*(1-pace),fx=hip+stride+front*1.5
    const foot=point(fx,v,2+up*8)
@@ -258,7 +265,9 @@ function horse(x,y,z,t,run,dirty,yaw=0,step=0,pace=0,look=0){
  g.drawImage(mount,Math.round(x-w*.5),Math.round(y-86*h/108),w,h)
 }
 let training=null,report='',lastBeat=-1,tracks=[],dashPose=null
-const feetOnGround=[0,.155,.365,.505]
+// hind left, hind right, fore left, fore right
+const footfalls=[[0,.5,.25,.75],[0,.5,.5,0],[0,.155,.365,.505]]
+const footPhase=i=>footfalls[gait][i]
 const bound=v=>Math.max(0,Math.min(1,v))
 function soft(v){v=bound(v);return v*v*(3-2*v)}
 function horizon(scroll,time){
@@ -320,7 +329,8 @@ function foreground(scroll){
  }
 }
 function sprint(t,elapsed){
- const reduced=quiet.matches,d=reduced?0:Math.max(0,elapsed)
+ const rate=[.62,.79,1.12][gait]
+ const reduced=quiet.matches,d=reduced?0:Math.max(0,elapsed*rate)
  const gather=soft((d-720)/500)*(1-soft((d-1250)/310))
  const paw=Math.sin(Math.PI*bound((d-120)/870))
  const run=bound((d-1250)/480),cycles=Math.max(0,d-1250)/480
@@ -334,12 +344,12 @@ function sprint(t,elapsed){
  horse(x,y,z,t,true,false,0,step,run,-.45+.40*soft((d-400)/1050))
  for(let j=0;j<4;j++){
   const [px,py]=dashPose.feet[j],a=x+(px-56)*z,b=y+(py-86)*z
-  if(!reduced&&((j===3&&paw>.45)||(run&&((step-feetOnGround[j]+1)%1)<.08)))sparkle(Math.round(a),Math.round(b+2),3)
-  const beat=Math.floor(step-feetOnGround[j])*4+j
-  if(run>.12&&beat>lastBeat&&a<165){
+  if(gait===2&&!reduced&&((j===3&&paw>.45)||(run&&((step-footPhase(j)+1)%1)<.08)))sparkle(Math.round(a),Math.round(b+2),3)
+  const beat=Math.floor(step-footPhase(j))*1000+Math.round(footPhase(j)*1000)
+  if(run>.12&&beat>=0&&beat>lastBeat&&a<165){
    lastBeat=beat
-   if(!document.hidden&&a>-5)sound(j<2?'hoofLow':'hoofHigh')
-   for(let i=0;i<5;i++)tracks.push({a:a+scroll,b:b+2,time:d,i})
+   if(!document.hidden&&a>-5)sound(gait===0||j<2&&gait===2?'hoofLow':'hoofHigh')
+   for(let i=0;i<1+2*gait;i++)tracks.push({a:a+scroll,b:b+2,time:d,i})
   }
  }
  dashPose=null
@@ -351,13 +361,13 @@ function sprint(t,elapsed){
   return true
  })
  foreground(scroll)
- if(!reduced)for(let i=0;i<21;i++){
+ if(!reduced&&gait===2)for(let i=0;i<21;i++){
   const age=bound((d-1450-i*120)/1100)
   if(!age||age===1)continue
   const a=96+Math.max(0,i-13)**2*2-age*131,b=240-95*Math.sin(age*2.55)*(i%7+3)/10
   box(a,b,3,2,i%2?'#ffb69a':W);box(a+1,b-1,2,1,'#fff5c9')
  }
- if(elapsed>=(reduced?1150:5000))startStage(report?11:-1)
+ if(elapsed>=(reduced?1500:4700/rate))startStage(report?11:-1)
 }
 let depth=new Uint8Array(156*312),total=0,clean=0,pink=0,carrots=3,angry=0,lock=0,done=false,hand,particles=[],knife=[91,207],last=0,muted=false,ac,help=false,score=0,stroke=0,seen=new Map()
 scenery()
@@ -367,6 +377,7 @@ poly(current().coat,[56,78,99,78,102,130,53,130]);poly(current().mane,[54,91,100
 const {v:[width,top,tipX,end],wall}=feet[guest]
 for(let y=104;y<250;y++)for(let x=12;x<146;x++){
 let u=x-78,v=(y-177)/65,a=Math.abs(u-(tipX-78)*(y-top)/(end-top)),r=radius(x,y)
+if(stage>=5&&sole)r/=1+offsetAt(x,y,rim)/56
 if(r>1)continue
 let value=r>.966?K:r>.89?(u+v*40>10?wall[0]:wall[1]):r>.86?K:r>.816?wall[2]:r>.79?'#915036':null
 if(!value){let f=(end-y)*width/(end-top)
@@ -593,7 +604,7 @@ function sound(kind,x=78,accent=0){
   envelope(src,gain,len,delay,attack,R()*.12)
  }
  if(kind==='hoofLow'||kind==='hoofHigh'){
-  const f=kind==='hoofLow'?126:170
+  const f=(kind==='hoofLow'?126:170)*[.85,1,1.12][gait]
   noise('wood',.68,.155);noise('grit',.09,.047)
   ping(f,.23,.146,0,.57);ping(2.37*f,.09,.066,.006,.78)
  }else if(kind==='hammer'){
@@ -669,7 +680,145 @@ function status(s){if(text.textContent!==s)text.textContent=s}
 function sparkle(x,y,k){for(let i=-k;i<=k;i++){box(x+i,y,1,1,W);box(x,y+i,1,1,W)}}
 // Stable for the whole visit, including a retry.
 const crustDepth=new Uint8Array(depth.length)
-let patches=[],thickWall=new Set(),bends=[],gaps=[],fitScore=0,fitStamp=false
+let patches=[],thickWall=new Set(),fitScore=0,fitStamp=false
+// Residual material at the two quarters and toe changes the next shoe's outline.
+let sole=null, rim=[0,0,0], iron=null, gait=1, reheat=false
+const stations=[-1.56,0,1.56]
+function saveSole(){
+ const mass=[0,0,0],left=[0,0,0]
+ for(let i=0;i<depth.length;i++)if(depth[i]){
+  const x=i%156-78,y=Math.floor(i/156)-177
+  const k=y>Math.abs(x)*.92?1:x<0?0:2
+  mass[k]++;left[k]+=depth[i]===1?5:depth[i]===4?-6:depth[i]===3?-1:0
+ }
+ rim=mass.map((m,k)=>Math.round(left[k]/(m||1))-2)
+ sole={mask:depth.slice(),pixels:base.data.slice()}
+ const quality=(clean-1.65*pink)/total
+ sound(quality>=.91&&!hardSpot()?'polish':'pick')
+ finish(quality>=.91&&!hardSpot()?3:quality>=.71?2:1)
+}
+function offsetAt(x,y,profile){
+ const a=Math.atan2((x-78)/feet[guest].w,(y-177)/feet[guest].h)
+ const h=bound(Math.abs(a)/1.56)
+ return profile[1]*(1-h)+profile[a<0?0:2]*h
+}
+function shaped(x,y,profile){
+ const scale=1+offsetAt(x,y,profile)/56
+ return [Math.round(78+(x-78)*scale),Math.round(177+(y-177)*scale)]
+}
+function stock(size){
+ const form=[[4,-3,1],[-5,4,-3],[1,4,5]][guest]
+ const k=(job.visit+Math.floor(job.visit/3))%3
+ return form.map((v,i)=>size*6-v+(k===i?2:-1)+(job.kind==='loose'&&i===(job.right?2:0)?4:0))
+}
+function newIron(size=0){
+ return {size,profile:stock(size),direction:1,hits:0,trial:false}
+}
+const errorAt=i=>iron.profile[i]-rim[i]
+const mismatch=()=>Math.max(...stations.map((_,i)=>Math.abs(errorAt(i))))
+function anvilPoint(i){
+ const [x,y]=shaped(...edge(stations[i]),iron.profile)
+ return [x,y-9]
+}
+function needWork(){
+ return stations.map((_,i)=>i).sort((a,b)=>Math.abs(errorAt(b))-Math.abs(errorAt(a)))[0]
+}
+function forgeTip(long){
+ if(!phase)return long?'작은 편자부터 큰 편자까지 골라 보고, 불 위에서 꾹 눌러요':'크기를 고르고 꾹 달궈요'
+ const i=needWork()
+ if(mismatch()<=1)return '고르게 맞아요 · 대 보기'
+ if(help||long||iron.trial)return parts[i]+(errorAt(i)>0?' · 안으로 좁혀요':' · 바깥으로 넓혀요')
+ return iron.direction>0?'민트 점선까지 바깥으로 톡':'민트 점선까지 안으로 톡'
+}
+function craftUI(){
+ const row=document.createElement('div')
+ row.className='bench'
+ panel.append(row)
+ function add(label,fn,selected=false){
+  const b=document.createElement('button')
+  b.textContent=label;b.type='button'
+  if(selected)b.className='chosen'
+  const trigger=()=>{if(down||clock()<lock)return;audio();until=0;help=false;tip.hidden=true;fn()}
+  b.onpointerup=e=>{if(e.isPrimary&&document.elementFromPoint(e.clientX,e.clientY)===b)trigger()}
+  b.onclick=e=>{if(!e.detail)trigger()}
+  row.append(b)
+  return b
+ }
+ if(stage===4){
+  const b=add('여기서 멈추기',()=>{if(!done){fadeTouch();saveSole()}})
+  b.id='keep';b.hidden=true
+ }else if(stage===8){
+  if(!phase){
+   for(const size of [-1,0,1])add(['작게','보통','크게'][size+1],()=>{
+    if(size!==iron.size){iron=newIron(size);heat=0;sound('pick');refreshBench()}
+   },size===iron.size)
+  }else{
+   for(const dir of [-1,1])add(dir===1?'넓히기':'좁히기',()=>{iron.direction=dir;sound('pick');refreshBench()},iron.direction===dir)
+   add('대 보기',()=>{
+    if(mismatch()>9){iron.trial=true;say('차이가 너무 커요 · '+forgeTip(true));return}
+    finish(mismatch()<=1?3:mismatch()<=3?2:1)
+    if(!training)advance()
+   }).id='tryFit'
+  }
+ }else if(stage===9&&!training){
+  add('모루로 돌아가기',()=>{reheat=true;iron.trial=true;startStage(8)})
+ }else row.remove()
+}
+function refreshBench(){
+ panel.querySelector('.bench')?.remove()
+ craftUI()
+}
+function hammerIron(x,y,t){
+ down=false
+ const i=nearest(stations.map((_,k)=>anvilPoint(k)),x,y,32)
+ if(i<0){say('편자의 양옆이나 앞코를 톡');return}
+ const [a,b]=anvilPoint(i)
+ const next=iron.profile[i]+iron.direction*2
+ if(Math.abs(next)>14){say('반대 방향으로 두드려요');return}
+ iron.profile[i]=next;iron.hits++
+ strike(a,b);respond('hammer',a,b)
+ burst(a,b,Math.abs(errorAt(i))<=1?mint:G,quiet.matches?2:9)
+ if(Math.abs(errorAt(i))<=1){sound('seat',a);say(parts[i]+' 딱 맞아요',550)}
+ else if(Math.sign(errorAt(i))===iron.direction)say('점선에서 멀어져요',600)
+}
+function drawAnvil(t){
+ // Full-size plan view, with the same coordinates as fitting.
+ poly('#33323e',[4,124,17,110,138,110,152,126,152,216,132,245,24,245,4,218])
+ poly('#536072',[6,125,18,112,137,112,150,127,150,215,131,240,25,240,6,217])
+ for(let i=0;i<16;i++)box(16+i*8,125+i*31%96,6,1,'#657386')
+ for(const x of [16,139])for(const y of [128,211]){oval(x,y,4,4,K);oval(x,y-1,3,3,steel)}
+ shoe(0,-9,'#ff8441')
+ shoe(0,-9,mint,true)
+ for(let i=0;i<3;i++){
+  const [a,b]=anvilPoint(i),ok=Math.abs(errorAt(i))<=1
+  oval(a,b,5,5,K)
+  if(ok)sparkle(a,b,3)
+  else{
+   const d=iron.direction,dx=(i-1)*d,dy=i===1?d:0
+   line(a-dx*3,b-dy*3,a+dx*3,b+dy*3,W,1)
+   for(const s of [-2,2])line(a+dx*3,b+dy*3,a+dy*s,b+dx*s,W,1)
+  }
+ }
+ if(impact&&t-impact<165&&!quiet.matches)hammer(contact[0],contact[1]-Math.round((1-rebound(t))*14))
+}
+function assess(){
+ const mean=route.reduce((s,n)=>s+scores[n-1],0)/route.length
+ const weak=route.find(n=>scores[n-1]===1)
+ return weak?0:mean>=2.8&&[4,8,9].every(n=>!route.includes(n)||scores[n-1]===3)?2:1
+}
+function review(){
+ const trouble=route.find(n=>scores[n-1]===1)
+ if(!trouble||training)return
+ const row=document.createElement('div')
+ row.className='bench'
+ const b=document.createElement('button')
+ b.textContent=names[trouble]+'부터 다시 손질'
+ const repair=()=>{audio();startStage(trouble)}
+ b.onpointerup=e=>{if(e.isPrimary&&document.elementFromPoint(e.clientX,e.clientY)===b)repair()}
+ b.onclick=e=>{if(!e.detail)repair()}
+ row.append(b);panel.append(row)
+}
+
 function prepareCraft(n){
  const visit=job.visit
  if(n===4){
@@ -689,10 +838,7 @@ function prepareCraft(n){
   thickWall=new Set(job.kind==='side'?[1,3,5].map(i=>job.right?clips.length-1-i:i):
    job.kind==='rim'?[h-1]:[1+visit%(h-1),h+(visit+1)%(h-1)])
  }
- if(n===8||n===1)bends=[]
- if(n===9){gaps=bends.slice()
-  if(job.kind==='loose'){const lifted=job.right?2:0;if(!gaps.includes(lifted))gaps.unshift(lifted)}
-  fitStamp=false;fitScore=0}
+ if(n===9){fitStamp=false;fitScore=0}
 }
 function layerPixel(x,y){
  for(const [i,p] of patches.entries()){
@@ -711,34 +857,13 @@ function splitWall(i){
  return true
 }
 const parts=['왼쪽','앞코','오른쪽']
-const strikeOrder=[[1,0,2],[0,1,2],[0,2,1]]
-function part(){return strikeOrder[guest][turn]}
 function warped(x,y){
- if(stage!==9||!gaps.length)return [x,y]
- let u=x,v=y
- for(let i of gaps){
-  const [a,b]=edge((i-1)*1.55)
-  const lift=Math.round(10*Math.max(0,1-dist(x,y,a,b)/43)**2)
-  if(i===1)v+=lift
-  else u+=lift*(i-1)
- }
- return [u,v]
+ if(iron&&stage>=8&&stage<=10)return shaped(x,y,iron.profile)
+ return [x,y]
 }
-function highPoint(i){return warped(...edge((i-1)*1.55))}
 function finishFit(){
  phase=0;flash=clock();rememberTouch();sound('steam');finish(fitScore)
 }
-function seat(x,y){
- down=false
- const i=gaps.find(i=>dist(x,y,...highPoint(i))<=17)
- if(i==null){say('뜬 곳의 주황 점을 톡');return}
- const [a,b]=highPoint(i)
- strike(a,b);burst(a,b,G,10);respond('hammer',a,b)
- gaps=gaps.filter(j=>j!==i)
- until=0
- if(!gaps.length)finishFit()
-}
-
 function rub(x,y,t){
  // A blade must leave the raised spot before its return can peel another layer.
  if(drag.outer){
@@ -776,15 +901,12 @@ if(fresh||bad||glide){
  if(fresh||bad)burst(x,y,fresh?G:P,1)
 }
 if(bad){say('분홍빛은 너무 깊어요');angry+=bad;if(angry>260){lock=t+2000;angry=0;down=false}}
-if(clean>=total*.94&&!hardSpot()){
-for(let i=0;i<depth.length;i++)if(depth[i]==1){
-depth[i]=2;let a=i%156,b=Math.floor(i/156),hl=(b+Math.round((a-78)**2/65))%15<1;
-base.data.set(hl?[255,227,138]:b>208?[243,167,55]:[255,196,82],4*i)}
-
-finish(pink/total<.05?3:pink/total<.18?2:1)}}
+const keep=$('#keep')
+if(keep)keep.hidden=clean<total*.38
+}
 function calm(){angry=0;for(let i=0;i<5;i++)particles.push({x:35,y:44,t:performance.now(),v:R()*45-22,col:'#fe9090'})}
 const names=['','진흙 털기','살펴보기','편자 빼기','바닥 긁기','V자 다듬기','벽 자르기','줄질','편자 달구기','편자 맞추기','못 박기']
-const hints=['','솔로 진흙을 쓸어 내요','돋보기를 돌과 금, 어두운 홈에 대요','못을 모두 펴고 편자를 아래로 당겨요','V자 홈 옆을 긁고 꿀빛에서 멈춰요','양쪽 끝 중 한 곳부터 점선을 따라 그어요','가장자리의 돌출된 곳을 하나씩 눌러요','빛나는 부분을 가로로 왕복해요','편자를 꾹 눌러 달군 뒤 원 가운데를 쳐요','편자를 위로 끌어 점선에 맞춰 놓아요','못을 박고 각 못 끝을 위로 쓸어 올려요']
+const hints=['','솔로 진흙을 쓸어 내요','돋보기를 돌과 금, 어두운 홈에 대요','못을 모두 펴고 편자를 아래로 당겨요','V자 홈 옆을 긁고 꿀빛에서 멈춰요','양쪽 끝 중 한 곳부터 점선을 따라 그어요','가장자리의 돌출된 곳을 하나씩 눌러요','빛나는 부분을 가로로 왕복해요','크기를 골라 달군 뒤, 양옆과 앞코를 톡톡 두드려요','편자를 위로 끌어 점선에 맞춰 놓아요','못을 박고 각 못 끝을 위로 쓸어 올려요']
 const panel=$('#panel'),again=$('#again'),steel='#adc1bd',mint='#98efcb',clock=()=>performance.now(),dist=(x,y,a,b)=>Math.hypot(x-a,y-b)
 let stage=0,scores=[],start=clock(),phase=0,errors=0,hit=[],mud=[],active=-1,drag,heat=0,turn=0,shift=0,sx=0,sy=0,flash=0,notice='',until=0,guide=0,cycle=0
 try{first=!localStorage.miniFull}catch{}
@@ -865,20 +987,19 @@ function burst(x,y,col,n=7){
 // Optional craft goals. A stamp is recorded once per stage, with no speed bonus.
 const rules={
  pull:12,  // tolerate a small sideways slip while pulling down
- center:12, // central contact radius
  fit:7     // half of the snap radius
 }
-let marks=[],moves=0,fine=0,order=[],pullDrift=0
+let marks=[],moves=0,order=[],pullDrift=0
 function succeeds(){
  switch(stage){
  case 1:return !errors
  case 2:return !errors
  case 3:return !errors&&pullDrift<=rules.pull
- case 4:return !pink
+ case 4:return !pink&&clean>=total*.91&&!hardSpot()
  case 5:return !errors
  case 6:return !errors&&order.every((n,i)=>n===(order[0]===0?i:clips.length-i-1))
  case 7:return !errors
- case 8:return fine>=2
+ case 8:return mismatch()<=1
  case 9:return fitStamp
  case 10:return !errors&&order.every((n,i)=>!i||Math.sign(nails[n][0]-78)!==Math.sign(nails[order[i-1]][0]-78))
  }
@@ -1016,7 +1137,6 @@ const special={
  hookTravel:24, // pull through the outer wall
  rim: Array.from({length:19},(_,i)=>edge((i-9)*.19)),
 
- dieRadius:23 // larger than the stationary timing ring
 }
 let crust=[],hookPull=0,rail=[],mate=-1,pairTime=0,pairIndex=-1
 let rivulets=[],wash=[],polishing=false,primed=false
@@ -1031,12 +1151,10 @@ function resetSpecial(){
  hookPull=pairTime=0;mate=pairIndex=-1
  rail=special.rim.map(()=>false)
 }
-function die(){
- if(!guest)return [[78,195],[27,169],[129,169]][Math.min(turn,2)]
- const [x,y]=edge((guest===1?[-1.96,0,1.96]:[-1.57,1.57,0])[Math.min(turn,2)])
- return [x,81+Math.round(y/2)]
-}
 function customText(long=false){
+ if(stage===8)return forgeTip(long||first&&phase&&iron.hits===0)
+ if(stage===4&&clean>=total*.38)return long?'거친 갈색을 긁고 꿀빛에서 멈춰요. 분홍빛은 너무 깊어요':hardSpot()?'짙은 곳이 남았어요':clean>=total*.91?'꿀빛이에요 · 이제 멈춰요':'갈색만 더 긁어도 돼요'
+ if(stage===9&&mismatch()>1)return parts[needWork()]+' · '+(errorAt(needWork())>0?'넓어요':'좁아요')+(mismatch()>3?' · 다시 두드려요':' · 얹어 봐요')
  if(stage===1&&job.kind==='wet')return long?'물방울이 맺힌 세 줄을 위에서 아래로 밀어내요':'물방울을 아래로 쭉'
  if(stage===1&&job.kind==='hard')return crust.some(o=>!o.broken)?(long?'덩어리를 잠시 꾹 눌러 깨고 남은 흙을 쓸어요':'둥근 표시 안을 꾹 눌러요'):'남은 흙을 쓸어내요'
  if(stage===2&&active===0)return rockDir()>0?'돌을 오른쪽으로 쏙':'돌을 왼쪽으로 쏙'
@@ -1044,12 +1162,9 @@ function customText(long=false){
  if(stage===6&&job.kind==='side')return '긴 쪽만 잘라요 · 두 줄은 꾹'
  if(stage===7&&job.kind==='side')return job.right?'오른쪽 선을 따라 쓱':'왼쪽 선을 따라 쓱'
  if(stage===7&&job.kind==='rim')return polishing?'금빛 선을 쓸어 광내요':'흰 선을 따라 한 번 갈아요'
- if(stage===9&&job.kind==='loose'&&phase)return '들뜬 쪽 주황 점을 톡'
  if(stage===10&&stub>=0&&!phase&&!primed&&(mate<0||mate===stub))return '금빛 못은 두 번 톡톡'
  if(stage===10&&phase)return '못 끝을 하나씩 위로 쓱'
  if(stage===5&&!turn)return '초록 점을 따라 이어요'
- if(stage===8&&!phase&&!down)return '꾹 눌러 빨갛게 달궈요'
- if(long&&stage===8&&phase)return '원의 중심을 두드리면 편자가 고르게 펴져요'
  if(stage===3&&!phase&&stub>=0&&!hit[stub])return long?'금빛 못을 위로 뽑고 남은 못은 톡톡 펴요':'금빛 못은 위로 쏙'
  if(!long&&stage===3&&!phase)return '못 끝을 하나씩 톡톡'
  if(long&&stage===3&&!phase)return '못을 톡톡 펴요. 고르게 두드리면 맑게 울려요'
@@ -1059,8 +1174,6 @@ function customText(long=false){
  if(stage===1&&!guest&&!moves&&!long)return '진흙 덩어리부터 쓱쓱'
  if(stage===4&&hardSpot())return long?'짙은 곳은 길게 왕복해요. 꿀빛에서 멈춰요':'짙은 곳은 왕복으로 쓱쓱'
  if(stage===6&&thickWall.size)return long?'한쪽 끝부터 잘라요. 두 줄은 잠시 꾹 눌러요':'두 줄은 잠시 꾹'
- if(stage===9&&phase)return long?'모루에서 덜 펴진 부분이에요. 주황 점을 두드려 밀착시켜요':parts[gaps[0]]+' 뜬 곳을 톡'
- if(stage===8&&guest===0&&phase)return parts[part()]+' 가운데를 톡'
  if(stage===1&&job.kind==='rim')return '아래쪽 진흙을 쓸어요'
  if(stage===1&&job.kind==='side')return job.right?'오른쪽 흙을 위아래로':'왼쪽 흙을 위아래로'
  if(stage===1&&guest&&mud.length>6)return guest===1?'양옆의 흙을 위아래로 쓱':'앞코에 뭉친 흙을 쓸어요'
@@ -1068,7 +1181,6 @@ function customText(long=false){
  if(stage===3&&phase)return ['집게를 아래로 당겨요','집게를 왼쪽 아래로','집게를 오른쪽 아래로'][guest]
  if(stage===4&&guest)return guest===1?'양옆의 갈색만 길게 긁어요':'앞코의 갈색만 긁어요'
  if(stage===7&&guest===2)return '흰 선을 위아래로 갈아요'
- if(stage===8&&guest===1&&phase)return long?'왼쪽, 앞코, 오른쪽 순서로 가운데를 쳐요':'원 가운데를 톡'
  if(stage===9&&guest&&!snapped&&moves===0)return guest===1?'오른쪽 위로 맞춰요':'왼쪽 위로 맞춰요'
  if(guest===0&&stage===1){
   if(long)return '갈라진 흙은 누른 채 좌우로 왕복해요'
@@ -1268,14 +1380,14 @@ function pairTap(x,y){
 }
 
 function practice(n){
- training={scores,marks,bends,carrots,angry}
+ training={scores,marks,carrots,angry,sole,rim,iron:structuredClone(iron)}
  scores=[];marks=[];carrots=3;angry=0
  startStage(n)
 }
 function endPractice(){
  if(!training)return
  releaseInput()
- ;({scores,marks,bends,carrots,angry}=training)
+ ;({scores,marks,carrots,angry,sole,rim,iron}=training)
  training=null;startStage(11)
 }
 function startStage(n){
@@ -1287,7 +1399,14 @@ function startStage(n){
  if(n===12){lastBeat=-1;tracks=[]}
  if(!training&&(n===1||n===-1))report=''
 
+if(n>=1&&n<=4){sole=null;rim=[0,0,0]}
+if(n===1)iron=null
+if((n===8&&!reheat)||((n===9||n===10)&&!iron))iron=newIron()
+if(training&&n===9)iron.profile=rim.slice()
 shape()
+if(n===10)nails=nails.map(p=>shaped(...p,iron.profile))
+if(n===6)clips=clips.map(p=>shaped(...p,rim))
+if(n===7){zones=zones.map(p=>shaped(...p,rim));special.rim=special.rim.map(p=>shaped(...p,rim))}
 if(job.kind==='side'){
  clips=job.right?clips.slice(-6):clips.slice(0,6)
  special.rim=job.right?special.rim.slice(10):special.rim.slice(0,11)
@@ -1295,7 +1414,7 @@ if(job.kind==='side'){
 if(n<=3&&job.kind==='loose')nails=job.right?nails.slice(0,-2):nails.slice(2)
 resetSpecial()
 prepareCraft(n)
-moves=fine=pullDrift=0;order=[]
+moves=pullDrift=0;order=[]
 panel.className=n===-1?'hasGuest':n===11?'results':n===12?'runout':''
 if(n===1){marks=[];if(!training)saveRanch()}
 if(n>0&&n<=10)marks[n-1]=false
@@ -1313,7 +1432,10 @@ if(training){
  $('.leave').onclick=endPractice
 }
 if(n==9)sx=current().offset
+if(n===8&&reheat){phase=1;heat=1;reheat=false;$('h1').textContent='모루질'}
+craftUI()
 g.putImageData(bg,0,0);depth.fill(0);total=clean=pink=0;hoof();base=g.getImageData(0,0,156,312);if(n>=5||!route.includes(4))smooth()
+if(sole&&n>=5)for(let i=0;i<depth.length;i++)if(depth[i]&&sole.mask[i])base.data.set(sole.pixels.subarray(i*4,i*4+4),i*4)
 if(n==1){mud=[];if(job.kind!=='wet')for(let y=121;y<=233;y+=8)for(let x=23;x<138;x+=8)if(radius(x,y)<.91&&(!guest||rough(x,y))&&(job.kind!=='side'||(job.right?x>78:x<78))&&(job.kind!=='rim'||y>170))mud.push([x+Math.round(R()*3),y+Math.round(R()*3),5+Math.floor(R()*4)])}
 c.ariaLabel=names[n]+' · '+(customText(true)||hints[n])
 }else{
@@ -1325,11 +1447,12 @@ if(n===11){
  $('.upnext').onclick=()=>pickGuest(nextGuest())
  c.ariaLabel=current().name+' 손질 결과'
  for(const row of panel.querySelectorAll('[data-lesson]'))row.onclick=()=>practice(Number(row.dataset.lesson))
- panel.insertAdjacentHTML('beforeend','<button id="replay">질주 다시 보기</button>')
+ panel.insertAdjacentHTML('beforeend','<button id="replay">걸음 다시 보기</button>')
  $('#replay').onclick=()=>{audio();startStage(12)}
 }
 if(n===12){
- c.ariaLabel=current().name+'의 질주'
+ c.ariaLabel=current().name+'의 걸음'
+ panel.insertAdjacentHTML('beforeend','<div class="pace">'+['조심조심, 한 걸음씩','사뿐사뿐 가벼운 걸음','타다닥! 힘찬 질주'][gait]+'</div>')
  panel.insertAdjacentHTML('beforeend','<button id="runSound"></button>')
  const s=$('#runSound')
  const label=()=>s.textContent=muted?'소리 켜기':ac?.state==='running'?'소리 끄기':'소리 켜기'
@@ -1340,13 +1463,19 @@ b.onclick=()=>{audio();if(n===11||n===0)extended=false;startStage(n==0?-1:n==-1?
 }}
 function finish(v=errors==0?3:errors<=2?2:1){
 
-marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=true;lock=0;angry=0;status('');again.textContent=training?'결과로 돌아가기':stage===route.at(-1)?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750}
+panel.querySelector('.bench')?.remove()
+marks[stage-1]=succeeds();score=v;scores[stage-1]=v;done=true;down=help=false;tip.hidden=true;lock=0;angry=0;status('');again.textContent=training?'결과로 돌아가기':stage===route.at(-1)?'달려 나가기 ›':'다음 단계 ›';again.style.display='block';flash=clock()+750
+if(stage===9&&mismatch()>1&&!training)craftUI()
+if(stage===route.at(-1)&&!training){
+ gait=assess();again.textContent=gait===2?'달려 나가기 ›':'걸음 보기 ›';review()
+}}
 function shoe(dx=0,dy=0,tone=steel,ghost=false){
 if(stage>=9&&tone===steel&&metal>=0)tone=herd[metal].color
 for(let k of [6,5,3])for(let j=-46;j<=46;j++){
-if(ghost&&j%4)continue
-let [x,y]=ghost?edge(j*.05):warped(...edge(j*.05));oval(x+dx,y+dy,ghost?1:k,ghost?1:k,ghost?tone:k==6?K:k==5?tone==steel?'#647282':D:tone)}
-if(!ghost)for(let pt of nails){let [x,y]=warped(...pt);oval(x+dx,y+dy,2,2,K)}}
+if(ghost&&(k!==6||j%4))continue
+let [x,y]=ghost?shaped(...edge(j*.05),rim):warped(...edge(j*.05));if(ghost)oval(x+dx,y+dy,2,2,'#285356')
+oval(x+dx,y+dy,ghost?1:k,ghost?1:k,ghost?tone:k==6?K:k==5?tone==steel?'#647282':D:tone)}
+if(!ghost)for(let pt of nails){let [x,y]=stage===10?pt:warped(...pt);oval(x+dx,y+dy,2,2,K)}}
 function target(x,y,col=W){for(let a=0;a<32;a++){box(x+8*Math.cos(a/5),y+8*Math.sin(a/5),1,1,col)}}
 function hammer(x,y){
 line(x,y,x+23,y+26,K,6);line(x+1,y,x+24,y+26,B,4);poly(steel,[x-6,y-2,x+6,y-14,x+15,y-6,x+2,y+7]);line(x-4,y-2,x+6,y-12,W)}
@@ -1354,29 +1483,10 @@ function forge(t){
 box(16,100,124,154,'#573333');for(let j=0;j<11;j++)for(let i=0;i<5;i++)box(17+i*24+(j%2)*3,101+j*14,21,12,'#984a35')
 oval(78,173,54,67,K);box(24,173,109,70,K)
 if(!phase){for(let i=0;i<22;i++){let h=18+Math.round((.5+.5*Math.sin(i*42+t/130))*42),x=26+i*5;box(x,238-h,5,h,'#d54b24');box(x,251-h,5,h,G)}
-shoe(0,-14,heat>.85?'#ff452c':heat>.45?'#ee8432':steel)
+shoe(0,-9,heat>.85?'#ff452c':heat>.45?'#ee8432':steel);shoe(0,-9,mint,true)
 for(let i=0;i<Math.floor(heat*12);i++)box(47+i*6,142+(i%3)*4-Math.floor(t/60)%20,2,2,G)
 }else{
-poly('#697284',[18,160,136,160,136,185,101,194,98,220,121,232,121,244,36,244,36,232,57,220,54,194,18,185]);box(19,161,117,4,steel)
-g.save();g.translate(0,81);g.scale(1,.5);shoe(0,0,'#ff6840');g.restore()
-const [ax,ay]=die()
-if(t-impact<155&&impact&&!quiet.matches){
- const rise=1-rebound(t);hammer(contact[0],contact[1]-Math.round(rise*(16+6*pulse.glow)))
-}else if(!done)hammer(ax,ay-19)
-if(!done){oval(ax,ay,4,4,K);sparkle(ax,ay,3)}
-if(!done){
- const glow=quiet.matches?0:rebound(t)
- for(let j=0;j<90;j++){
-  const a=j*Math.PI/45
-  box(ax+Math.cos(a)*rules.center,ay+Math.sin(a)*rules.center,2,2,glow>.65?G:mint)
- }
- if(glow>.25)sparkle(ax+10,ay-10,Math.ceil(3*glow))
-}
-for(let i=0;i<3;i++){
- const pos=strikeOrder[guest].indexOf(i)
- oval(62+i*16,222,5,5,K)
- if(pos<turn){if(bends.includes(i))oval(62+i*16,222,3,3,'#ff803a');else sparkle(62+i*16,222,3)}
-}
+drawAnvil(t)
 }}
 function work(t){
 let [x,y]=knife,kick=rebound(t)
@@ -1469,16 +1579,14 @@ break
 case 8:forge(t);break
 case 9:
 if(!done)shoe(0,0,mint,true)
-else for(let a=-2;a<2;a+=.05){let [u,v]=edge(a);oval(u,v,7,7,'#572931')}
+else for(let a=-2;a<2;a+=.05){let [u,v]=shaped(...edge(a),rim);oval(u,v,7,7,'#572931')}
 shoe(sx,sy+(snapped&&!phase?Math.round(2*kick*Math.sin(6.28*kick)):0))
-if(phase){
- for(const i of gaps){
-  const [a,b]=highPoint(i)
-  oval(a,b,5,5,K);oval(a,b,4,4,'#f88132');target(a,b,W);sparkle(a,b,2)
+if(!done&&mismatch()>1){
+ for(const [i,a] of stations.entries())if(Math.abs(errorAt(i))>1){
+  const [px,py]=shaped(...edge(a),iron.profile);target(px+sx,py+sy,'#ff8a44')
  }
- if(kick)hammer(contact[0],contact[1]-Math.round(9*(1-kick)))
 }
-if(!phase&&snapped&&!done&&drag.gap<=rules.fit)for(let x of [44,112])sparkle(x,137,4)
+if(!phase&&snapped&&!done&&mismatch()<=3&&drag.gap<=rules.fit)for(let x of [44,112])sparkle(x,137,4)
 if(done&&t<flash+700)for(let i=0;i<7;i++){let q=((t-flash+800)/20+i*11)%50;oval(78+(i%2?1:-1)*(38+5*Math.sin(q/7)),185-q,3,4,'#fff4d9')}
 break
 case 10:
@@ -1548,8 +1656,7 @@ if(guest===1&&(stage===6||stage===7)){
  if(list[i])point=[list[i][0]*(1-p)+list[j][0]*p,list[i][1]*(1-p)+list[j][1]*p+(stage===7?5:0)]
 }
 if(stage===3&&!phase&&stub>=0&&!hit[stub])point=[nails[stub][0],nails[stub][1]-p*17]
-if(stage===8&&phase)point=die()
-if(stage===9&&phase)point=highPoint(gaps[0])
+if(stage===8&&phase)point=mismatch()<=1||Math.sign(errorAt(needWork()))===iron.direction?null:anvilPoint(needWork())
 if(guest===2&&stage===10&&!phase&&mate>=0)point=nails[mate]
 if(!point)return
 let [x,y]=point;x=Math.round(x);y=Math.round(y);icon(x,y,['..kk........','..kwk.......','..kwk.......','..kwkkk.....','..kwkwkkk...','..kwwwwkwkk.','kkkwwwwwwkwk','kwwwwwwwwwwk','.kwwwwwwwwwk','..kwwwwwwwk.','...kwwwwwwk.','....kkkkkk..'],{k:K,w:W})
@@ -1600,7 +1707,7 @@ if(stage===6&&down&&drag.split!=null){
  }
 }
 if(stage==8&&!phase&&!down&&t>heatTime+500){heat=Math.max(0,heat-(t-heatTime-500)*.00025);heatTime=t-500}
-if(stage==8&&!phase&&down&&!paused){rubSound('fire',78,t);heat=Math.min(1,drag.heat+Math.max(0,t-drag.t)/[1250,820,1050][guest]);if(heat>=1){phase=1;down=false;cycle=t;fadeTouch();sound('grain');$('h1').textContent='모루질'}}
+if(stage==8&&!phase&&down&&!paused){rubSound('fire',78,t);heat=Math.min(1,drag.heat+Math.max(0,t-drag.t)/[1250,820,1050][guest]);if(heat>=1){tip.hidden=true;help=false;phase=1;down=false;cycle=t;fadeTouch();sound('grain');refreshBench();$('h1').textContent='모루질'}}
 if((first||help)&&!down&&!paused&&t>impact+350)finger(t)
 status(paused?'잠시 쉬어 갈게요':t<until?notice:prompt())}
 }
@@ -1684,11 +1791,9 @@ if(wear[i]>=17){respond(null,...zones[i]);hit[i]=1;burst(...zones[i],W,5);if(hit
 case 8:
 if(!tapDown){if(!phase&&dist(x,y,78,171)>80){down=false;heatTime=t}break}
 if(!phase){if(dist(x,y,78,171)>77)down=false;else rubSound("fire",78,t)}
-else{down=false;let off=dist(x,y,...die())>=special.dieRadius;if(!off){if(dist(x,y,...die())<=rules.center){fine++;say('정중앙!',550)}else{bends.push(part());say(parts[part()]+' · 맞출 때 보정해요',850)}strike(...die());respond('hammer',...die());burst(...die(),G,10+Math.round(pulse.glow*10));turn++;flash=t+160;cycle=t;if(turn==3)finish()}
-else miss('빛나는 원 안을 눌러요')}
+else hammerIron(x,y,t)
 break
 case 9:
-if(phase){if(tapDown)seat(x,y);break}
 if(tapDown){
  drag.grab=Math.abs(x-sx-78)<66&&y>105
  drag.sx=sx;drag.sy=sy
@@ -1698,7 +1803,7 @@ if(drag.grab){
  if(!snapped&&speed>.06)rubSound('grit',x,t,.39)
  let a=drag.sx+dx,b=drag.sy+dy
  drag.gap=Math.hypot(a,b);let near=drag.gap<(snapped?19:14)
- if(near&&!snapped&&!drag.clicked){drag.clicked=true;sound('seat',x);strike(78,233);burst(78,233,mint,4)}
+ if(near&&mismatch()<=3&&!snapped&&!drag.clicked){drag.clicked=true;sound('seat',x);strike(78,233);burst(78,233,mint,4)}
  snapped=near
  sx=near?0:Math.round(Math.max(-26,Math.min(23,a)))
  sy=near?0:Math.round(Math.max(-23,Math.min(38,b)))
@@ -1747,7 +1852,9 @@ if(stage===3&&drag.stub&&!hit[stub])say('금빛 못을 위로 끌어 뽑아요')
 if(stage==3&&phase&&shift>0){shift=0;say('화살표를 따라 당겨요')}
 if(stage==8&&!phase)heatTime=clock()
 if(stage==10&&phase&&drag.nail>=0)say('못 끝을 조금 더 위로 밀어요');if(stage==9&&drag.grab){if(snapped){sx=sy=0;fitStamp=drag.gap<=rules.fit;fitScore=drag.gap<=9?3:drag.gap<=14?2:1
-if(gaps.length){phase=1;snapped=false;until=0;sound('pick');$('h1').textContent='편자 보정'}else finishFit()}else if(dist(sx,sy,drag.sx,drag.sy)>6)say('놓은 자리에서 더 끌어 보세요')}
+if(mismatch()>3){
+ snapped=false;sy=16;sound('pick');say(parts[needWork()]+' · 떠요 · 모루로 돌아가요')
+}else{fitScore=Math.min(fitScore,mismatch()<=1?3:2);fitStamp=fitStamp&&mismatch()<=1;finishFit()}}else if(dist(sx,sy,drag.sx,drag.sy)>6)say('놓은 자리에서 더 끌어 보세요')}
 }
 c.onlostpointercapture=e=>{if(e.pointerId==hand&&down){down=false;hookPull=0;if(stage==9&&!done){snapped=false}if(stage==3)shift=0}}
 $('#feed').onclick=()=>{if(carrots&&!done){carrots--;calm()}}
