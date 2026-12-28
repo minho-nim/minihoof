@@ -1,9 +1,16 @@
 """Compare unattended and timed jumps, then verify actual key/touch input and reload."""
 from playwright.sync_api import sync_playwright
+import json
+from pathlib import Path
 
 def check(page):
     evaluate = page.evaluate
     page.goto("https://ride.test/")
+    version = json.loads(Path("version.json").read_text())["version"]
+    assert page.locator(".release").inner_text() == "v" + version
+    assert all("v" + version in Path(f).read_text() for f in ("README.md", "CHANGELOG.md"))
+    assert evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.screenshot(path=f"/tmp/minihoof-title-{page.viewport_size['width']}.png")
     for horse in range(3):
         stats = evaluate("""i=>{
           guest=i;startStage(-1);startStage(1)
