@@ -14,8 +14,8 @@ def check(page):
            const r=ride
            while(r.time<r.duration){
             const o=r.course.find(o=>!o.used)
-            if(!r.air&&o&&((control==='timed'&&o.kind!=='flowers'&&(o.at-r.x)/r.v<(o.tall?.56:.4))||control==='spam')){
-              r.pressed=7;r.hold=clock()-(o.tall?460:20);lift(7)
+            if(!r.air&&o&&((control==='timed'&&o.kind!=='flowers'&&(o.at-r.x)/r.v<(o.long?.45:.4))||control==='spam')){
+              r.pressed=7;r.hold=clock()-(o.long?460:20);lift(7)
             }
             updateRide(r,1/90)
            }
@@ -27,10 +27,14 @@ def check(page):
         }""", horse)
         idle, clean, spam = stats
         print(horse, stats, flush=True)
+        assert clean["picked"] == 7 and clean["bestChain"] >= 3
+        assert idle["picked"] == 0
+        assert len(idle["mudSites"]) == min(idle["mud"], 3)
+        assert len(set(idle["rockSites"])) == min(idle["rock"], 3)
         assert clean["distance"] > idle["distance"]
         assert clean["clean"] > 0 and clean["wear"] < spam["wear"]
         assert clean["mud"] == clean["rock"] == clean["brook"] == 0
-        assert idle["mud"] and idle["rock"] and idle["brook"]
+        assert idle["washed"] and idle["rock"] and idle["brook"]
         assert clean["steps"] < idle["steps"]
     evaluate("""()=>{guest=0;startStage(-1);startStage(1);scores=Array(10).fill(3);marks=Array(10).fill(true);careTime=75;startStage(12)}""")
     assert evaluate('ride.duration') == 50
@@ -60,7 +64,20 @@ def check(page):
     assert evaluate("route.includes(8)")
     assert evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert evaluate("book[1].trail.distance!==undefined")
-    print("PASS reload, wear, input, pause")
+    page.locator("#garden").tap()
+    page.locator('[data-flower="2"]').tap()
+    page.wait_for_function("stage===-1&&book[guest].pin===2")
+    assert evaluate('book[1].pin!==2')
+    page.reload()
+    page.locator(".primary").tap()
+    page.wait_for_function("stage===-1")
+    assert evaluate("book[0].pin===2")
+    page.locator('[data-guest="1"]').tap()
+    page.wait_for_function("guest===1")
+    # Force a short visit to exercise both buttons on the same row.
+    evaluate("book[guest].trail={wear:0,rock:0,mud:0,brook:0,bumps:0,distance:200};pickGuest(guest)")
+    assert evaluate("document.querySelector('.extend').getBoundingClientRect().right<=document.querySelector('#garden').getBoundingClientRect().left")
+    print("PASS reload, wear, input, pause, flowers, controls")
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
