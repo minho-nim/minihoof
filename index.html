@@ -85,7 +85,7 @@ h1{font-size:5.4cqw}
 #panel.runout #holdRun{width:14%;background:#ffedbd;color:#392432;font-size:5cqw;border:2px solid #412633;box-shadow:0 1cqw #412633}
 #panel.runout button:is(#rideAudio,#jump,.primary,#same,#resume){top:auto;bottom:4%;height:7.6%;border:3px solid #392432;box-shadow:inset 0 -1.2cqw #e49c60,0 1cqw #392432;background:#ffedbd;color:#392432;padding-bottom:1cqw}
 #panel.runout #jump{width:68%;font-size:4.6cqw;background:#ffcf65}
-#panel.runout #jump:active{background:#9be5bf}
+#panel.runout #jump.landingTap,#panel.runout #jump:active{background:#9be5bf}
 #panel.runout #rideAudio{left:4%;width:22%}
 #panel.runout .rideNote{position:absolute;top:14%;left:0;width:100%;font-size:5.2cqw;font-weight:bold;color:#372336;text-shadow:0 2px #ffeaba}
 #panel.runout #resume{bottom:50%;width:60%;left:20%;font-size:5cqw}
@@ -182,6 +182,7 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=gues
   }
  }
  const dash=!!dashPose&&!portrait
+ const wind=dash?dashPose.wind||0:0
  const lift=dash&&gait<2?pace*(gait===1?1.55:.55)*cos(step*tau*2):dash?(-4*dashPose.gather+pace*(1+2.9*cos(tau*(step-.885)))):pace*1.35*cos(step*tau*2)+(1-pace)*.5*sin(t/590)
  const body=(u,v,h)=>point(u,v,h+lift-(dash?dashPose.landing*(2.6+u*.055):0))
  const nod=dash&&gait<2?1.2*cos(tau*step*2)-pace:dash?(1.8*cos(tau*step)-3*pace-2*dashPose.gather):pace*1.1*sin(tau*step)+(1-pace)*.6*sin(t/590-.7)
@@ -194,7 +195,7 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=gues
    const slot=(front+1)+(side+1)/2
    const ph=(step+1-(dash?footPhase(slot):(front===side?.5:0)))%1
    const stance=dash?[.64,.46,.28][gait]:.5
-   const amplitude=dash?[5,7.5,9.8][gait]:7.5
+   const amplitude=dash?[5,7.5,9.8][gait]+wind*1.8:7.5
    const swing=bound((ph-stance)/(1-stance))
    const paw=dash&&slot===3?dashPose.paw:0
    const airborne=dash?dashPose.jump||0:0
@@ -223,8 +224,8 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=gues
   for(let strand=0;strand<3;strand++){
    const flow=[]
    for(let j=0;j<=11;j++){
-    let q=j/11,wave=sin(4*q-t*.004)
-    flow.push([body(-20-11*q-10*pace*q-3*sin(q*3)+strand*1.6,(strand-1)*2+q*wave*3,33+4*sin(q*Math.PI)-q*([26,21,28][horseId]-pace*13)+q*(wave*2+strand*1.4)),2.6+2.3*sin(q*3.14)-q*2])
+    let q=j/11,wave=sin(4*q-t*.004-wind*3)
+    flow.push([body(-20-11*q-(10*pace+4*wind)*q-3*sin(q*3)+strand*1.6,(strand-1)*2+q*wave*3,33+4*sin(q*Math.PI)-q*([26,21,28][horseId]-pace*13-wind*6)+q*(wave*(2+wind*2)+strand*1.4)),2.6+2.3*sin(q*3.14)-q*2])
    }
    sweep(flow,strand===1?hair:palette(lock,lock,lock,mane,mane))
   }
@@ -238,7 +239,7 @@ function paintFoal(yaw,t,step,pace,dirty,look,portrait=false,mood=0,horseId=gues
   const pt=(u,v,z)=>portrait?[52+u,46-z,-u*.1+v]:body(19+u,v,49+z+nod*(1-q))
   const u=-3-10*q,z=6-q*14
   const len=[10,7,12][horseId]+sway*1.6
-  sweep([[pt(u,0,z),4.5],[pt(u-3,3,z-2),4.6],[pt(u-5-pace*3,6,z-len*.62),3.7],[pt(u-7-pace*4,8,z-len),1]],hair)
+  sweep([[pt(u,0,z),4.5],[pt(u-3,3,z-2),4.6],[pt(u-5-pace*3-wind*3,6,z-len*.62+wind*2),3.7],[pt(u-7-pace*4-wind*6,8,z-len+wind*(5+sway*2)),1]],hair)
  }
  // Face: cheek, tapered nasal bridge and a soft, darker lower lip.
  ball(head(0,0,0),11.5,11.7,11.5,fur)
@@ -382,11 +383,21 @@ function stride(){
   const taken=steps.filter(n=>route.includes(n))
   return taken.length?Math.min(...taken.map(n=>scores[n-1])):fallback
  }
- const balance=grade([4,5,6,7],grade([1,2],2))
- const fit=grade([8,9,10],job.trail?.fit??2)
+ // Compare against this hoof's own outline, never a preferred toe shape.
+ const surface=route.includes(4)?sole:null
+ const tender=surface?.deep>.035
+ const uneven=surface?.uneven>=2
+ const balance=Math.min(grade([4,5,6,7],2),tender?1:uneven?2:3)
+ const renewed=route.includes(9)
+ const gap=renewed&&iron?mismatch():0
+ const fit=renewed?Math.min(grade([8,9,10],2),gap>1?2:3):job.trail?.fit??2
+ const feel=tender?'분홍빛 바닥 · 조심조심':uneven?'양쪽 높이가 달라요':fit===1||gap>1?'편자가 조금 떠요':
+  renewed&&job.trail?.wear>=trailRules.replace&&fit===3?'새 편자 · 가벼운 걸음':
+  balance===3?['고른 발굽 · 안정된 착지','고른 발굽 · 가벼운 도약','고른 발굽 · 힘찬 걸음'][guest]:
+  fit===3?'꼭 맞는 편자 · 고른 걸음':'천천히 몸을 풀어요'
  const spring=balance-2, grip=fit-2
  const drive=guest===2&&balance===3
- return {balance,fit,drive,
+ return {balance,fit,drive,feel,tender,
   height:trailRules.jump[guest]+(spring>0?[5,10,5][guest]:spring*3),
   spanBase:.77+(guest===1?.08:0)+spring*(guest===1?.09:.045),
   grace:.025+(balance-1)*trailRules.safe[guest]/2,
@@ -397,7 +408,9 @@ function stride(){
 function initRide(){
  const duration=Math.min(trailRules.max,Math.max(trailRules.min,Math.round(careTime*2/3)))
  const motion=stride(),{fit}=motion
- const speed=trailRules.pace[guest]*(.93+.035*gait+.012*fit)
+ if(motion.tender)gait=0
+ else if(motion.balance<3||fit<2)gait=Math.min(gait,1)
+ const speed=trailRules.pace[guest]*(.93+.035*gait+.012*fit)*(motion.tender?.88:1)
  const course=[],choices=['log','mud','flowers','rock','brook','log','flowers','mud','rock','brook']
  let seed=(guest+2)*571+book[guest].visits*113
  const rng=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -408,11 +421,11 @@ function initRide(){
  }
  const wear=route.includes(8)?0:job.trail?.wear||0
  ride={duration,speed,...motion,course,time:0,now:clock(),x:0,v:speed*(.45+.15*gait),step:0,h:0,
-  air:0,hold:null,paused:false,ended:false,slow:0,boost:0,lastLand:-5,fx:[],pressed:null,
-  trail:{washed:0,mudSites:[],rockSites:[],mud:0,rock:0,brook:0,jumps:0,bumps:0,clean:0,wear},best:book[guest].best30||0,
+  chain:0,bonus:0,final:false,air:0,hold:null,paused:false,ended:false,slow:0,boost:0,lastLand:-5,fx:[],pressed:null,
+  trail:{washed:0,mudSites:[],rockSites:[],mud:0,rock:0,brook:0,taps:0,bestChain:0,jumps:0,bumps:0,clean:0,wear},best:book[guest].best30||0,
   note:'',until:0,lastBeat:-1}
  panel.innerHTML='<div class="trip"><b id="meters"></b><span id="pathName"></span><span id="timeLeft"></span></div><button id="holdRun" aria-label="일시정지">Ⅱ</button><button id="rideAudio"></button><div class="rideNote" aria-live="polite"></div><button id="jump">톡 점프 · 꾹 눌렀다 떼기</button>'
- c.ariaLabel=current().name+' 달리기. 화면을 짧게 눌렀다 떼면 점프, 길게 누르면 큰 점프'
+ c.ariaLabel=current().name+' 달리기. 화면을 짧게 눌렀다 떼면 점프, 길게 누르면 큰 점프. 발이 닿을 때 한 번 더 톡 누르면 가속'
  const j=$('#jump')
  j.onpointerdown=beginLeap;j.onpointerup=endLeap
  j.onpointercancel=cancelLeap;j.onlostpointercapture=cancelLeap
@@ -422,9 +435,34 @@ function initRide(){
  const label=()=>music.textContent=muted?'소리 켜기':'소리 끄기'
  music.onclick=()=>{toggleAudio();label()};label()
 }
+// One attempt per descent. A landing press never arms another jump.
+const earlyTap=.14,lateTap=.13
+function landingWindow(r){
+ return r.good&&!r.hit&&r.air<=earlyTap&&(r.air>0||r.time-r.lastLand<=lateTap)
+}
+function pushOff(r){
+ if(r.awarded||!r.good||r.hit||r.air||r.final)return
+ r.awarded=true
+ r.chain++;r.trail.taps++
+ r.trail.bestChain=Math.max(r.chain,r.trail.bestChain)
+ r.bonus=.65+.1*Math.min(3,r.chain)
+ r.kick=r.time
+ r.note=r.chain===1?'힘차게 톡!':r.chain+'연속 · 톡!'
+ r.until=r.time+.65
+ sound('pushOff',54)
+ if(!quiet.matches)for(let i=0;i<9;i++)r.fx.push({x:r.x+3-i*2,y:222,at:r.time,col:i%2?W:G,i})
+}
 function press(id){
  const r=ride
- if(stage!==12||r.ended||r.paused||r.hold!=null||r.air>0)return
+ if(stage!==12||r.ended||r.paused||r.hold!=null||r.final)return
+ if(r.air>0){
+  if(r.air<=r.span/2&&!r.tried){r.tried=true;r.onBeat=r.air<=earlyTap}
+  return
+ }
+ if(landingWindow(r)){
+  if(!r.tried){r.tried=true;pushOff(r)}
+  return
+ }
  r.hold=clock();r.pressed=id;audio();sound('pick',48)
 }
 function lift(id){
@@ -434,6 +472,7 @@ function lift(id){
  r.hold=r.pressed=null
  r.span=r.spanBase+.37*power
  r.peak=r.height+24*power
+ r.tried=r.onBeat=r.awarded=false
  r.air=r.span;r.trail.jumps++;r.good=false;r.hit=false
  sound('release',49)
 }
@@ -480,7 +519,10 @@ function contactSite(r,sites){
 }
 function nextSpeed(r,v,dt,t=0){
  const slow=t<r.slow
- const top=r.speed*(slow?.57:t<r.boost?1+r.surge:1)
+ const sprint=r.final?(r.tender?.06:.34)*soft((r.time+t-r.duration+5)/1.35):0
+ const extra=t<r.bonus?.11+.045*Math.min(r.chain,3):0
+ const kick=(t<r.boost?r.surge:0)+extra
+ const top=r.speed*(slow?.57:1+Math.max(sprint,r.tender?Math.min(kick,.06):kick))
  return v+(top-v)*Math.min(1,dt*(slow?8:r.recovery))
 }
 function jumpRange(r,charge){
@@ -498,7 +540,7 @@ function resolveGround(r,o){
  const p=r.trail,k=o.kind
  o.used=true
  if(k==='flowers'){r.boost=Math.max(r.boost,1.1);return}
- r.boost=0;r.kick=undefined
+ r.chain=r.bonus=r.boost=0;r.kick=undefined
  if(r.air>0)r.hit=true
  if(k==='log'){
   r.slow=.95;p.bumps++;sound('wood',49);trailNote('통나무에 살짝 걸렸어요',P)
@@ -516,6 +558,17 @@ function resolveGround(r,o){
 }
 function updateRide(r,dt){
  r.time+=dt
+ const left=r.duration-r.time
+ // Stop feeding new hazards before the straight. Cull only beyond the camera.
+ if(left<=7.6&&!r.closing){
+  r.closing=true
+  r.course=r.course.filter(o=>o.at-r.x<=126)
+ }
+ if(left<=5&&!r.final){
+  r.final=true;r.course=[];r.hold=r.pressed=null;r.slow=0
+ }
+ r.bonus=Math.max(0,r.bonus-dt)
+ if(!r.air&&r.time-r.lastLand>lateTap&&!r.awarded)r.chain=0
  r.slow=Math.max(0,r.slow-dt);r.boost=Math.max(0,r.boost-dt)
  r.v=nextSpeed(r,r.v,dt)
  r.x+=dt*r.v
@@ -528,13 +581,14 @@ function updateRide(r,dt){
   if(!r.air){
    r.lastLand=r.time
    sound('hoofLow',46)
-   if(r.good&&!r.hit){
+   if(r.good&&!r.hit&&!r.final){
     r.trail.clean++;r.boost=r.push
     if(r.fit===3||r.drive){
      r.kick=r.time
      if(r.trail.clean===1){r.note=r.fit===3?'딱 맞는 편자 · 가속!':'힘찬 뒷발 · 가속!';r.until=r.time+.85}
     }
-    sound('polish',48,.2+.2*(r.fit-1))
+    if(r.onBeat)pushOff(r)
+    else sound('polish',48,.2+.2*(r.fit-1))
     if(!quiet.matches)for(let i=0;i<5;i++)r.fx.push({x:r.x-6-i,y:223,at:r.time,col:'#f6ce87',i})
    }
   }
@@ -577,7 +631,7 @@ function returnHome(r){
  rec.best30=Math.max(r.best,p.first30);rec.trail=p
  report=summary()
  const next=requestFor(guest)
- panel.innerHTML='<div class="homeSlip"><b>'+current().name+'와 '+p.distance+' m</b><small>첫 30초 '+p.first30+' m　·　최고 '+rec.best30+' m</small><small>점프 '+p.jumps+'번　·　사뿐한 착지 '+p.clean+'번</small><strong>다음 손질 · '+next.steps.length+'단계</strong><small>'+next.title+'</small><small>편자 마모 '+p.wear+'%'+(stored?'':' · 저장 실패')+'</small></div><button id="same">'+current().name+' 다시 손질</button><button class="primary">손질 결과 ›</button>'
+ panel.innerHTML='<div class="homeSlip"><b>'+current().name+'와 '+p.distance+' m</b><small>첫 30초 '+p.first30+' m　·　최고 '+rec.best30+' m</small><small>점프 '+p.jumps+'번　·　사뿐한 착지 '+p.clean+'번</small><small>착지 톡 '+p.taps+'번　·　최고 '+p.bestChain+'연속</small><strong>다음 손질 · '+next.steps.length+'단계</strong><small>'+next.title+'</small><small>편자 마모 '+p.wear+'%'+(stored?'':' · 저장 실패')+'</small></div><button id="same">'+current().name+' 다시 손질</button><button class="primary">손질 결과 ›</button>'
  $('#same').onclick=()=>pickGuest(guest)
  $('#panel .primary').onclick=()=>startStage(11)
 }
@@ -623,7 +677,10 @@ function rideScene(t){
  const zone=Math.min(2,Math.floor(3*r.time/r.duration))
  // Shift the path and its contact points together on rolling ground.
  const rise=quiet.matches?0:Math.round((Math.sin(sky*.014)+Math.sin(sky*.029)*.38)*4)
- g.save();g.translate(0,rise)
+ const rush=quiet.matches?0:soft((r.time-r.duration+5)/1.45)*(1-settle)
+ const zoom=1+.16*rush
+ g.save();g.translate(78,206);g.scale(zoom,zoom);g.translate(-78,rise-206)
+
  if(rise>0)box(0,-rise,156,rise,'#779dbe')
  horizon(sky,r.time*1000)
  if(zone===1){
@@ -632,11 +689,12 @@ function rideScene(t){
  }
  if(zone===2){g.fillStyle='#ff783b30';g.fillRect(0,0,156,196)}
  for(const o of r.course)if(Math.abs(o.at-r.x-30)<105)terrain(o,Math.round(48+o.at-r.x-settle*16))
- const liftHeight=r.h*(1-settle),cx=48+27*settle
+ const liftHeight=r.h*(1-settle),cx=48+27*settle+26*rush
  const charge=r.hold==null?0:bound((clock()-r.hold)/1000/trailRules.load)
  const z=.77,y=222-liftHeight+charge*2
+ if(!r.final&&!settle&&landingWindow(r)&&!r.tried)oval(cx,225,Math.round(23-liftHeight*.16),4,mint)
  oval(cx,225,Math.round(21-liftHeight*.16),3,'#ac6942')
- if(!quiet.matches&&!r.air&&r.kick!=null&&r.time-r.kick<r.push&&!settle){
+ if(!quiet.matches&&!r.air&&r.kick!=null&&(r.bonus>0||r.time-r.kick<r.push)&&!settle){
   // Paired glints travel back from the hoof with the ground.
   for(let i=0;i<4;i++){
    const f=((r.time-r.kick)*2.8+i/4)%1
@@ -647,7 +705,7 @@ function rideScene(t){
  }
  const tv=r.time*1000
  const landing=quiet.matches?0:Math.sin(Math.PI*bound((r.time-r.lastLand)/.19))
- dashPose=settle===1?null:{gather:charge*.65,landing,paw:0,feet:[],jump:r.air?(1-settle)*Math.sin(Math.PI*r.air/r.span):0}
+ dashPose=settle===1?null:{wind:quiet.matches?0:Math.max(rush,r.bonus>0?.25+.15*Math.min(3,r.chain):0),gather:charge*.65,landing,paw:0,feet:[],jump:r.air?(1-settle)*Math.sin(Math.PI*r.air/r.span):0}
  horse(cx,y,z,settle===1&&!quiet.matches?t:tv,true,false,0,r.step+settle*.55,(1-settle)*Math.min(1,r.v/r.speed),-.36)
  dashPose=null
  if(charge>0){
@@ -668,7 +726,21 @@ function rideScene(t){
  const set=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value}
  set('#meters',Math.floor(r.x/10)+' m')
  set('#timeLeft',Math.ceil(r.duration-r.time)+'초')
- set('#pathName',trailNames[zone])
+ set('#pathName',r.final?'결승 직선':trailNames[zone])
+ $('#jump').hidden=r.final
+ if(r.final){
+  set('.rideNote',r.tender?'편안한 걸음으로 마무리':current().name+'와 마지막 질주!')
+  return
+ }
+ if(r.air||landingWindow(r)){
+  const tap=landingWindow(r)&&!r.tried
+  $('#jump').classList.toggle('landingTap',tap)
+  const crossing=r.good||r.course.some(o=>!o.used&&o.kind!=='flowers'&&Math.abs(o.at-r.x)<r.v*r.air)
+  set('#jump',tap?'지금 톡!':r.air?(crossing&&!r.hit?'착지할 때 톡':'점프'):'착지')
+  set('.rideNote',r.awarded?r.note:r.air&&crossing&&!r.hit&&r.trail.taps===0?'발이 닿을 때 한 번 더 톡':'')
+  return
+ }
+ $('#jump').classList.remove('landingTap')
  const o=r.course.find(o=>!o.used&&o.at>r.x)
  const eta=o?(o.at-r.x)/r.v:Infinity
  // Call for release according to this horse’s arc and the obstacle width.
@@ -676,8 +748,8 @@ function rideScene(t){
  const ready=eta<r.spanBase+.37*charge-Math.max(.11,lead-r.grace+.05)&&eta>Math.max(.16,lead+.025)
  const washing=o?.kind==='brook'&&r.trail.mud&&eta<1.35
  const cue=eta>1.35?'':washing?'그대로 건너면 흙이 씻겨요':o.kind==='flowers'?'':o.tall?'높은 통나무 · 꾹 눌러요':({log:'통나무',rock:'자갈',mud:'진흙',brook:'개울'})[o.kind]+(ready?' · 지금 톡!':' 앞이에요')
- set('.rideNote',r.hold!=null?(ready?'지금 떼세요':charge>=1?'손을 떼면 큰 점프':'힘을 모으는 중'):r.air?'':cue||(r.time<r.until?r.note:r.time<2?(r.balance===3?['고른 발굽 · 사뿐한 착지','고른 발굽 · 높은 점프','고른 발굽 · 착지 후 가속'][guest]:r.fit===3?'맞춤 편자 · 착지 후 가속':'천천히 몸을 풀어요'):''))
- set('#jump',r.air?'점프':r.hold!=null?'손을 떼서 점프':washing?'점프하면 물을 피해요':o?.tall&&eta<1.35?'큰 점프 · 꾹':o&&o.kind!=='flowers'&&ready?'지금 톡!':'톡 점프 · 꾹 눌렀다 떼기')
+ set('.rideNote',r.hold!=null?(ready?'지금 떼세요':charge>=1?'손을 떼면 큰 점프':'힘을 모으는 중'):cue||(r.time<r.until?r.note:r.time<2?r.feel:''))
+ set('#jump',r.hold!=null?'손을 떼서 점프':washing?'점프하면 물을 피해요':o?.tall&&eta<1.35?'큰 점프 · 꾹':o&&o.kind!=='flowers'&&ready?'지금 톡!':'톡 점프 · 꾹 눌렀다 떼기')
 }
 
 let depth=new Uint8Array(156*312),total=0,clean=0,pink=0,carrots=3,angry=0,lock=0,done=false,hand,particles=[],knife=[91,207],last=0,muted=false,ac,help=false,score=0,stroke=0,seen=new Map()
@@ -914,7 +986,13 @@ function sound(kind,x=78,accent=0){
   src.playbackRate.value=pitch*variation
   envelope(src,gain,len,delay,attack,R()*.12)
  }
- if(kind==='hoofLow'||kind==='hoofHigh'){
+ if(kind==='pushOff'){
+  // Follow the low landing thud with a shorter, brighter hoof strike.
+  const delay=.042,f=210+Math.min(3,ride.chain)*16
+  noise('wood',.44,.089,delay,1.17)
+  noise('grit',.13,.066,delay)
+  ping(f,.18,.095,delay,.75);ping(f*2.1,.065,.047,delay+.004,.71)
+ }else if(kind==='hoofLow'||kind==='hoofHigh'){
   const f=(kind==='hoofLow'?126:170)*[.85,1,1.12][gait]
   noise('wood',.68,.155);noise('grit',.09,.047)
   ping(f,.23,.146,0,.57);ping(2.37*f,.09,.066,.006,.78)
@@ -1003,7 +1081,7 @@ function saveSole(){
   mass[k]++;left[k]+=depth[i]===1?5:depth[i]===4?-6:depth[i]===3?-1:0
  }
  rim=mass.map((m,k)=>Math.round(left[k]/(m||1))-2)
- sole={mask:depth.slice(),pixels:base.data.slice()}
+ sole={mask:depth.slice(),pixels:base.data.slice(),deep:pink/total,uneven:Math.abs(rim[0]-rim[2])}
  const quality=(clean-1.65*pink)/total
  sound(quality>=.91&&!hardSpot()?'polish':'pick')
  finish(quality>=.91&&!hardSpot()?3:quality>=.71?2:1)
@@ -1118,12 +1196,12 @@ function assess(){
  return weak?0:mean>=2.8&&[4,8,9].every(n=>!route.includes(n)||scores[n-1]===3)?2:1
 }
 function review(){
- const trouble=route.find(n=>scores[n-1]===1)
+ const trouble=route.includes(4)&&(sole?.deep>.035||sole?.uneven>=2)?4:route.find(n=>scores[n-1]===1)
  if(!trouble||training)return
  const row=document.createElement('div')
  row.className='bench'
  const b=document.createElement('button')
- b.textContent=names[trouble]+'부터 다시 손질'
+ b.textContent=trouble===4&&sole?.deep>.035?'너무 깊어요 · 손질 다시 하기':trouble===4&&sole?.uneven>=2?'양쪽 높이가 달라요 · 다시 하기':names[trouble]+'부터 다시 손질'
  const repair=()=>{audio();startStage(trouble)}
  b.onpointerup=e=>{if(e.isPrimary&&document.elementFromPoint(e.clientX,e.clientY)===b)repair()}
  b.onclick=e=>{if(!e.detail)repair()}
@@ -1930,9 +2008,16 @@ case 9:
 if(!done)shoe(0,0,mint,true)
 else for(let a=-2;a<2;a+=.05){let [u,v]=shaped(...edge(a),rim);oval(u,v,7,7,'#572931')}
 shoe(sx,sy+(snapped&&!phase?Math.round(2*kick*Math.sin(6.28*kick)):0))
-if(!done&&mismatch()>1){
- for(const [i,a] of stations.entries())if(Math.abs(errorAt(i))>1){
-  const [px,py]=shaped(...edge(a),iron.profile);target(px+sx,py+sy,'#ff8a44')
+if(!done){
+ // Read contact at both branches and the toe while seating the shoe.
+ for(const [i,a] of stations.entries()){
+  const [px,py]=shaped(...edge(a),iron.profile)
+  const x=px+sx,y=py+sy
+  if(Math.abs(errorAt(i))>1)target(x,y,'#ff8a44')
+  else if(snapped){
+   oval(x,y,5,5,K);oval(x,y,4,4,mint)
+   line(x-2,y,x,y+2,K,1);line(x,y+2,x+2,y-2,K,1)
+  }
  }
 }
 if(!phase&&snapped&&!done&&mismatch()<=3&&drag.gap<=rules.fit)for(let x of [44,112])sparkle(x,137,4)
